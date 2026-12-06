@@ -1,6 +1,6 @@
 # dioform
 
-[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/sagikazarmark/dioform/dagger.yaml?style=flat-square)](https://github.com/sagikazarmark/dioform/actions/workflows/dagger.yaml)
+[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/sagikazarmark/dioform/ci.yaml?style=flat-square)](https://github.com/sagikazarmark/dioform/actions/workflows/ci.yaml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/sagikazarmark/dioform/badge?style=flat-square)](https://securityscorecards.dev/viewer/?uri=github.com/sagikazarmark/dioform)
 [![crates.io](https://img.shields.io/crates/v/dioform?style=flat-square)](https://crates.io/crates/dioform)
 [![docs.rs](https://img.shields.io/docsrs/dioform?style=flat-square)](https://docs.rs/dioform)
@@ -205,15 +205,21 @@ The first release intentionally keeps form drafts form-owned, reinitialization e
 
 ## Development
 
-Minimum verification:
+The `devenv` shell supplies the toolchain. CI runs the [`just`](https://just.systems)
+recipes in the `justfile` inside it, against the locked dependency set; `just ci` runs the
+same checks locally:
 
-- `cargo fmt --check`
-- `cargo clippy --all-targets --all-features --workspace`
-- `cargo test --all-targets --all-features --workspace`
+- `just fmt`, `just clippy`, `just test`, `just package` (`cargo publish --dry-run`) and
+  `just doc` for this workspace (the `CI` workflow)
+- `just demo-test`, `just demo-build`, `just demo-build-fullstack`, `just demo-e2e` and
+  `just demo-components-check` for the `demo/` workspace (the `Demo` workflow)
 
-Or run the same checks (fmt, clippy, test, doc, build) in a container with [Dagger](https://dagger.io), exactly as CI does:
+Pushes to `main` also deploy the demo, and pull requests from this repository get a preview.
 
-- `dagger check`: from the repo root for the workspace, or from `demo/` for the demo app
+Releases are cut from `main` by dispatching the `Release` workflow, with an exact version
+or a patch, minor, or major bump: it bumps the shared workspace version with
+[`cargo-release`](https://github.com/crate-ci/cargo-release), pushes the release commit,
+publishes the crates to crates.io, and creates the `v{version}` tag with its GitHub release.
 
 ## License
 

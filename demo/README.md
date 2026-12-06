@@ -40,11 +40,20 @@ and structured submit errors with stale-error clearing.
 **Realistic forms**: signup, checkout (conditional shipping), invoice (repeatable line items),
 and a nested project planner, combining several features per page.
 
+## Prerequisites
+
+The root devenv shell supplies Rust, the `wasm32-unknown-unknown` target, npm, a
+wasm-capable LLVM Clang, `just`, `dx`, `wasm-bindgen`, `worker-build` and Wrangler at the
+versions `Cargo.lock` pins, and the Playwright browsers at the version `package-lock.json`
+pins. Without devenv, install the equivalent tools yourself.
+
 ## Run locally
 
+From the repository root, in the devenv shell:
+
 ```sh
-npm ci
-npm run build                          # compile build/style.css (or: npm run watch)
+just demo-css                          # compile assets/style.css (or, in demo/: npm run watch)
+cd demo
 dx serve --fullstack \
   @client --platform web --no-default-features --features fullstack-web \
   @server --platform server --no-default-features --features server
@@ -52,9 +61,36 @@ dx serve --fullstack \
 
 `--features fullstack-web` is required: the plain `web` feature is the Cloudflare-SPA client
 (its backend calls target the Worker), while `fullstack-web` calls the local server functions.
-`build/style.css` is generated from `src/style.css` (Tailwind + daisyUI) and is git-ignored, so run
-`npm run build` before the first `dx serve` and after editing RSX classes (`npm run watch`
-rebuilds on change).
+`assets/style.css` is generated from `style.css` (Tailwind + daisyUI) and is git-ignored, so run
+`just demo-css` before the first `dx serve`, and rerun `npm run build` after editing RSX classes
+(`npm run watch` rebuilds on change).
+
+## Build, test and deploy
+
+```sh
+just demo-test             # native tests
+just demo-build            # the Worker bundle: dist/public (the SPA) and dist/worker
+just demo-build-fullstack  # release build of the native fullstack app (not deployed)
+just demo-e2e              # Playwright suite against the fullstack build
+just demo-screenshots      # every page at mobile, tablet and desktop sizes, into build/screenshots
+```
+
+`just demo-e2e` and `just demo-screenshots` serve the fullstack build from
+`target/fullstack` on port 8080 (`DEMO_PORT` overrides it) while they run. Arguments to
+`just demo-e2e` go to `playwright test`; its report lands in `build/playwright`.
+
+To run the built Worker locally, run `wrangler dev` from `demo/`. To deploy it, with
+`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment:
+
+```sh
+just demo-deploy
+```
+
+CI deploys automatically ([`demo.yaml`](../.github/workflows/demo.yaml)): pushes to
+`main` roll out to production, and pull requests upload a preview version (its URLs posted
+as a PR comment). Both jobs authenticate to Cloudflare with short-lived credentials from
+the Cloudflare STS service (GitHub OIDC), so the repository holds no Cloudflare secrets;
+preview only runs for same-repo, non-Dependabot PRs.
 
 ## daisyUI components
 
@@ -64,20 +100,21 @@ registry. `dx components add` copies component source into the project rather th
 crate, so the files are checked in and compiled as part of the demo. They are generated: change
 them upstream, not here.
 
-Because the copies drift silently as the registry moves, reinstalling them is a Dagger generate
-job. It reinstalls every component already under `src/components/daisyui` from the registry's
-current `HEAD`:
+Because the copies drift silently as the registry moves, `just demo-components` reinstalls every
+component already under `src/components/daisyui` from the registry at the revision
+`daisyui_components_rev` in the `justfile` pins. To pull the copies forward, bump that revision
+and run it:
 
 ```sh
-dagger generate --no-apply demo:components   # show what the registry would change
-dagger generate -y demo:components           # pull the vendored copies forward
+just demo-components                 # reinstall at the pinned revision
+just demo-components <rev>           # or try another revision without bumping the pin
 ```
 
-The same job runs under `dagger check` and fails when what is committed is not what the registry
-produces.
+`just demo-components-check` runs in CI and fails when what is committed is not what the
+registry produces at the pinned revision.
 
-To add a component the demo does not vendor yet, run `dx` directly once; the generate job picks it
-up from then on:
+To add a component the demo does not vendor yet, run `dx` directly once; the recipe picks it up
+from then on:
 
 ```sh
 dx components add \
@@ -88,5 +125,5 @@ cargo fmt
 ```
 
 `dx components add` also writes the `dioxus-field` and `dioxus-primitives` entries the components
-need into `Cargo.toml`. The generate job does not carry those back, so a new component that needs a
-new crate has to be added this way.
+need into `Cargo.toml`. The recipe does not carry those back, so a new component that needs a new
+crate has to be added this way.
