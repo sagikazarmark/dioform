@@ -189,7 +189,7 @@ pub fn DioxusFieldRegistry() -> Element {
                 "dioxus-daisyui-components registry",
                 "https://github.com/sagikazarmark/dioxus-daisyui-components",
             )),
-            "The registry ships component source rather than a crate: dx components add copies the requested components into the consuming project, where they can be edited. The demo vendors them under src/components/daisyui, and a Dagger generate job reinstalls them from the registry and keeps the copies honest under CI."
+            "The registry ships component source rather than a crate: dx components add copies the requested components into the consuming project, where they can be edited. The demo vendors them under src/components/daisyui, and a just recipe reinstalls them from the registry and keeps the copies honest under CI."
         }
     }
 }
