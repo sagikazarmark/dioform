@@ -84,7 +84,7 @@ dioxus-code = { version = "0.1.2", optional = true }
 # from. Both entries are written by `dx components add`, which
 # `just demo-components` re-runs to pull the vendored copies forward.
 dioxus-field = { version = "0.9.0", default-features = false, optional = true }
-dioxus-primitives = { git = "https://github.com/DioxusLabs/components", rev = "bf007c15d0cf4d04d3181cc46cf12325aa773955", version = "0.0.1", default-features = false, features = ["router"], optional = true }
+dioxus-primitives = { git = "https://github.com/DioxusLabs/components", rev = "8db95e8d6e024f3181547100ba74724db0793780", version = "0.0.1", default-features = false, features = ["router"], optional = true }
 garde = { version = "0.23", default-features = false, features = [
     "derive",
     "email",
