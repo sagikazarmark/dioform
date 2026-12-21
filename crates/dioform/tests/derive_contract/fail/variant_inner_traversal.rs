@@ -13,9 +13,6 @@ enum Payment {
 }
 
 fn main() {
-    let card_number: FieldPath<CheckoutForm, String> = CheckoutForm::fields()
-        .payment()
-        .card_number();
-
-    let _ = card_number;
+    let payment = CheckoutForm::fields().payment();
+    let _: FieldPath<CheckoutForm, String> = payment.card_number();
 }
