@@ -207,7 +207,9 @@ pub fn ParsedInputs() -> Element {
             intro: rsx! {
                 "Type letters into the quantity field to see the "
                 InlineCode { "parse_error" }
-                " appear while the last valid value stays in the model. The unit price parses dollars into integer cents with a custom parser/formatter."
+                " appear while the last valid value stays in the model. Type 1.0 into the unit price: the model stores 100 cents immediately, and "
+                InlineCode { "format_on_focus_exit()" }
+                " displays 1.00 when you leave the field."
             },
             demo: rsx! { ParsedInputsExample {} },
             code: rsx! {

@@ -20,7 +20,7 @@ use dioxus_core::Task;
 use crate::{
     CollectionItemIdentity, FieldIdentity, FormCore, FormHandle, ParseError, SelectedFile,
     ValidationStatus, ValidationTarget, ValidationTrigger, ValidatorId,
-    adapter_input_state::{FileSelections, ParseBindingId, ParseState},
+    adapter_input_state::{FileSelections, ParseBindingId, ParseState, ParsedEdit},
 };
 
 /// Opaque identity for one spawned async validation task, owned by the adapter and understood by
@@ -317,8 +317,22 @@ impl AdapterRuntime {
         self.parse.restore_raw_input(raw);
     }
 
-    pub(super) fn retire_restored_raw_input(&self, field: &FieldIdentity) {
-        self.parse.retire_restored_raw_input(field);
+    /// Install the new spelling before dispatching listeners, so a listener's replacement wins.
+    pub(super) fn replace_input_text(&self, field: &FieldIdentity, edit: Option<ParsedEdit>) {
+        self.parse.retire_input_text(field);
+        if let Some(edit) = edit
+            && self.parse.parse_binding_addresses(edit.id, field)
+        {
+            self.parse.set_editing_text(edit.id, Some(edit.text));
+        }
+    }
+
+    pub(super) fn editing_text(&self, id: ParseBindingId) -> Option<String> {
+        self.parse.editing_text(id)
+    }
+
+    pub(super) fn clear_editing_text(&self, id: ParseBindingId) {
+        self.parse.set_editing_text(id, None);
     }
 
     pub(super) fn observe_raw_input_lifecycle<Model, Error>(

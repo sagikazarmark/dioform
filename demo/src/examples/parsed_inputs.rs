@@ -45,7 +45,8 @@ pub fn ParsedInputsExample() -> Element {
         fields.unit_price_cents(),
         parse_dollars_to_cents,
         |cents| format_cents(*cents),
-    );
+    )
+    .format_on_focus_exit();
 
     let snapshot = form.snapshot();
     let line_total = snapshot.quantity.saturating_mul(snapshot.unit_price_cents);
@@ -75,6 +76,7 @@ pub fn ParsedInputsExample() -> Element {
                             input {
                                 class: "input input-bordered w-full",
                                 r#type: "text",
+                                inputmode: "decimal",
                                 name: price.name(),
                                 value: price.value(),
                                 oninput: price.oninput(),

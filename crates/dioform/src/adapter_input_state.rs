@@ -1,4 +1,4 @@
-//! Adapter-owned **Raw Input State**: **Parse Errors** and **File Selection**.
+//! Adapter-owned input state: editing text, **Parse Errors** and **File Selection**.
 //!
 //! These are adapter concerns, separate from the async-validation runtime. `CONTEXT.md` places
 //! **Raw Input State** and **Parse Errors** in the **Dioxus Adapter**, and **File Selection** stays
@@ -22,6 +22,12 @@ use crate::{CollectionItemIdentity, FieldIdentity, ParseError, SelectedFile};
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) struct ParseBindingId(u64);
 
+/// A successful user write whose spelling should survive until Focus Exit.
+pub(super) struct ParsedEdit {
+    pub id: ParseBindingId,
+    pub text: String,
+}
+
 /// One mounted parse binding: the field it currently addresses and the blocker it holds for it.
 ///
 /// The field is the mount's address rather than a fixed key. A scope that renders a different
@@ -31,6 +37,7 @@ pub(super) struct ParseBindingId(u64);
 struct ParseBindingState {
     field: FieldIdentity,
     parse_error: Option<ParseError>,
+    editing_text: Option<String>,
     parser: Rc<RestoredTextParser>,
     restoration: Option<Rc<()>>,
 }
@@ -67,6 +74,7 @@ impl ParseState {
             id,
             ParseBindingState {
                 parse_error: None,
+                editing_text: None,
                 field,
                 parser,
                 restoration: None,
@@ -105,6 +113,7 @@ impl ParseState {
                 field,
                 parser,
                 parse_error: None,
+                editing_text: None,
                 restoration: None,
             },
         );
@@ -177,6 +186,7 @@ impl ParseState {
             .iter_mut()
             .filter_map(|(&id, binding)| {
                 binding.parse_error = None;
+                binding.editing_text = None;
                 binding.restoration = None;
                 self.prepare_restored(id, binding)
             })
@@ -186,42 +196,45 @@ impl ParseState {
         }
     }
 
-    fn retire_pending_restorations(&self, matches: impl Fn(&FieldIdentity) -> bool) {
+    // Both a pending restoration and a successful edit describe a particular write. Even
+    // replacement by an equal value invalidates them. An unresolved blocker is independent.
+    fn retire_value_text(&self, matches: impl Fn(&FieldIdentity) -> bool) {
         for binding in self.bindings.borrow_mut().values_mut() {
             if matches(&binding.field) {
                 binding.restoration = None;
+                binding.editing_text = None;
             }
         }
     }
 
-    pub(super) fn retire_restored_raw_input(&self, field: &FieldIdentity) {
+    pub(super) fn retire_input_text(&self, field: &FieldIdentity) {
         // Raw text describes a value, including a collection's contents. Unlike value-reader
         // notifications, retirement must cross the collection/item boundary in both directions.
         let reaches = |target: &FieldIdentity| {
             FieldAncestry::contains(target, field) || FieldAncestry::contains(field, target)
         };
-        self.retire_pending_restorations(reaches);
+        self.retire_value_text(reaches);
         self.restored
             .borrow_mut()
             .retain(|target, _| !reaches(target));
     }
 
     fn retire_containing_raw_input(&self, field: &FieldIdentity) {
-        self.retire_pending_restorations(|target| FieldAncestry::contains(target, field));
+        self.retire_value_text(|target| FieldAncestry::contains(target, field));
         self.restored
             .borrow_mut()
             .retain(|target, _| !FieldAncestry::contains(target, field));
     }
 
-    /// Retires deferred text on core value transitions, including advanced writes.
+    /// Retires deferred and editing text on core value transitions, including advanced writes.
     pub(super) fn on_core_transition(&self, event: &dioform_core::FormObserverEvent) {
         use dioform_core::FormObserverEvent;
         match event {
             FormObserverEvent::FieldUpdated { field, .. } => {
-                self.retire_restored_raw_input(&field.identity());
+                self.retire_input_text(&field.identity());
             }
             FormObserverEvent::FieldReset { field, .. } => {
-                self.retire_restored_raw_input(&field.identity());
+                self.retire_input_text(&field.identity());
                 self.retire_collection_raw_input(&field.identity());
             }
             FormObserverEvent::CollectionItemInserted { collection, .. }
@@ -239,7 +252,7 @@ impl ParseState {
                 collection, item, ..
             } => {
                 self.retire_containing_raw_input(collection);
-                self.retire_pending_restorations(|field| {
+                self.retire_value_text(|field| {
                     CollectionItemFieldAddress::matches_item(field, collection, *item)
                 });
                 self.restored.borrow_mut().retain(|field, _| {
@@ -252,7 +265,7 @@ impl ParseState {
                 self.retire_collection_raw_input(collection);
             }
             FormObserverEvent::Reset { .. } | FormObserverEvent::Reinitialized { .. } => {
-                self.retire_pending_restorations(|_| true);
+                self.retire_value_text(|_| true);
                 self.restored.borrow_mut().clear();
             }
             _ => {}
@@ -260,7 +273,7 @@ impl ParseState {
     }
 
     fn retire_collection_raw_input(&self, collection: &FieldIdentity) {
-        self.retire_pending_restorations(|field| {
+        self.retire_value_text(|field| {
             CollectionItemFieldAddress::matches_collection(field, collection)
         });
         self.restored
@@ -270,10 +283,10 @@ impl ParseState {
 
     pub(super) fn reset_restored_input(&self, field: Option<&FieldIdentity>) {
         if let Some(field) = field {
-            self.retire_restored_raw_input(field);
+            self.retire_input_text(field);
             self.retire_collection_raw_input(field);
         } else {
-            self.retire_pending_restorations(|_| true);
+            self.retire_value_text(|_| true);
             self.restored.borrow_mut().clear();
         }
     }
@@ -332,6 +345,16 @@ impl ParseState {
         changed_fields
     }
 
+    pub(super) fn editing_text(&self, id: ParseBindingId) -> Option<String> {
+        self.bindings.borrow().get(&id)?.editing_text.clone()
+    }
+
+    pub(super) fn set_editing_text(&self, id: ParseBindingId, text: Option<String>) {
+        if let Some(binding) = self.bindings.borrow_mut().get_mut(&id) {
+            binding.editing_text = text;
+        }
+    }
+
     /// Records a parse error for one binding.
     pub(super) fn set_parse_error(&self, id: ParseBindingId, raw_value: String, message: String) {
         let mut bindings = self.bindings.borrow_mut();
@@ -340,6 +363,7 @@ impl ParseState {
         };
 
         binding.restoration = None;
+        binding.editing_text = None;
         binding.parse_error = Some(ParseError {
             field: binding.field.clone(),
             raw_value,
@@ -360,6 +384,7 @@ impl ParseState {
         self.restored.borrow_mut().clear();
         for binding in self.bindings.borrow_mut().values_mut() {
             binding.restoration = None;
+            binding.editing_text = None;
             binding.parse_error = None;
         }
     }
