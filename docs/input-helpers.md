@@ -308,6 +308,36 @@ than it did last render re-addresses its Parse Blocker to the item it renders no
 in-flight raw text and parse error held for the previous item, and the input renders the new item's
 formatted value; see [Collection Fields](collection-fields.md).
 
+## Formatting on Focus Exit
+
+By default, parsed bindings format every successful input immediately. For decimal entry, `1.`
+and `1.0` both parse as `1` and lose the decimal point before the next keystroke. To keep the
+user's text while editing, opt in on the binding:
+
+```rust
+let price = use_number(&form, fields.price()).format_on_focus_exit();
+
+rsx! {
+    input {
+        r#type: "text",
+        inputmode: "decimal",
+        value: price.value(),
+        oninput: price.oninput(),
+        onblur: price.onblur(),
+    }
+}
+```
+
+Typing `1.0` updates the draft and runs configured validation immediately. Typing `5` next
+produces `1.05`. Leaving the field at `1.0` displays `1` with the default `f64` formatter.
+Use a text input so the browser passes the original text to the parser.
+
+`format_on_focus_exit()` works with optional and custom parsers and collection item bindings.
+For a custom widget, report **Focus Exit** when focus leaves the entire widget. **Commit**
+alone keeps the text. A replacement write (even of the same value), reset, reinitialization or
+unmount discards it. Failed input such as `-` still survives Focus Exit and blocks submission.
+See [ADR-0056](adr/0056-preserve-successful-edits-until-focus-exit.md).
+
 ## Parsed Helpers and the Field Convention
 
 With the `dioxus-field` feature, a parsed binding converts into a `dioxus_field::Binding<String>` or
@@ -322,10 +352,10 @@ rsx! {
 }
 ```
 
-The convention binding is over the *rendered text*, not the typed value: it reads Raw Input State
-while a Parse Blocker stands and the formatted field value otherwise, and a write parses before it
-reaches the field. A user write parses, or marks the field touched and raises a Parse Blocker; a
-programmatic write parses and writes programmatically, reporting no interaction.
+The convention binding reads the same *rendered text* as `value()`: Raw Input State while a
+Parse Blocker stands, then any preserved edit, otherwise the formatted field value. A user write
+parses, or marks the field touched and raises a Parse Blocker. A programmatic write parses and
+writes programmatically, reporting no interaction and formatting successful input immediately.
 
 An unresolved Parse Error leads the reported Field Meta errors and marks the field invalid, so the
 registry's own error region renders it. It does not become a Validation Error, and unlike a

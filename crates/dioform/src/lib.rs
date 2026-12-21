@@ -128,7 +128,7 @@ pub mod advanced {
     };
 }
 
-use adapter_input_state::ParseBindingId;
+use adapter_input_state::{ParseBindingId, ParsedEdit};
 use adapter_runtime::{
     AdapterRuntime, DebounceWake, RuntimeAsyncFieldValidator, RuntimeAsyncFormValidator,
     ValidationRuntime,
@@ -750,9 +750,11 @@ where
     ParserError: fmt::Display + 'static,
     Formatter: Fn(&Value) -> String + 'static,
 {
-    use_field_binding_hook(handle, path, move |handle, path| {
+    let binding = use_field_binding_hook(handle, path, move |handle, path| {
         handle.parsed_text_with(path, parser, formatter)
-    })
+    });
+    binding.registration.use_edit_cleanup();
+    binding
 }
 
 /// Creates a stable numeric input binding for a component instance.
@@ -760,7 +762,8 @@ where
 /// Numeric bindings are a convenience over parsed text bindings. They parse rendered number input
 /// into typed numeric field values while keeping range, step, precision, and business rules in
 /// validation. Empty input for non-optional numeric fields is a parse error from the field type's
-/// [`FromStr`] implementation.
+/// [`FromStr`] implementation. For decimal text inputs, use
+/// [`ParsedTextBinding::format_on_focus_exit`] to keep `1.` and `1.0` intact while typing.
 pub fn use_number<Model, Value, Error>(
     handle: &FormHandle<Model, Error>,
     path: FieldPath<Model, Value>,
@@ -908,6 +911,7 @@ where
         parser,
         formatter,
     } = state;
+    registration.use_edit_cleanup();
 
     // This render is the only place that sees the scope move from one item to another, so it is
     // where the mounted registration is re-addressed (ADR-0026). Re-addressing ends the blocker
@@ -2621,7 +2625,7 @@ mod field_binding {
 
         fn set_programmatic(&self, value: Value);
 
-        fn set_user(&self, value: Value);
+        fn set_user_with_edit(&self, value: Value, edit: Option<ParsedEdit>);
 
         fn mark_touched(&self);
 
@@ -2784,12 +2788,7 @@ mod field_binding {
             Model: 'static,
             Item: 'static,
         {
-            self.handle.set_user_collection_item_field(
-                self.collection_path.clone(),
-                self.item,
-                self.path.clone(),
-                value,
-            );
+            self.set_user_with_edit(value, None);
         }
 
         pub(super) fn mark_touched(&self) {
@@ -2848,8 +2847,14 @@ mod field_binding {
             CollectionFieldBindingCore::set_programmatic(self, value);
         }
 
-        fn set_user(&self, value: Value) {
-            CollectionFieldBindingCore::set_user(self, value);
+        fn set_user_with_edit(&self, value: Value, edit: Option<ParsedEdit>) {
+            self.handle.set_user_collection_item_field(
+                self.collection_path.clone(),
+                self.item,
+                self.path.clone(),
+                value,
+                edit,
+            );
         }
 
         fn mark_touched(&self) {
@@ -2999,8 +3004,9 @@ mod field_binding {
             FieldBindingCore::set_programmatic(self, value);
         }
 
-        fn set_user(&self, value: Value) {
-            FieldBindingCore::set_user(self, value);
+        fn set_user_with_edit(&self, value: Value, edit: Option<ParsedEdit>) {
+            self.handle
+                .set_user_field_with_edit(self.path.clone(), value, edit);
         }
 
         fn mark_touched(&self) {
@@ -3036,10 +3042,19 @@ mod parsed_input {
     where
         Binding: TypedFieldBinding<Value>,
     {
-        match parse_error(binding, registration) {
-            Some(error) => error.raw_value,
-            None => binding.read_value_or(|value| formatter.as_ref()(value), String::new()),
+        let field = binding.field_identity();
+        if let Some(error) = registration.parse_error(&field) {
+            return error.raw_value;
         }
+        // Keep tracking value replacements even while displaying the user's spelling.
+        binding.read_value_or(
+            |value| {
+                registration
+                    .editing_text(&field)
+                    .unwrap_or_else(|| formatter(value))
+            },
+            String::new(),
+        )
     }
 
     pub(super) fn set_value<Binding, Value>(
@@ -3096,7 +3111,13 @@ mod parsed_input {
             Ok(value) => {
                 registration.clear_error(&binding.field_identity());
                 match origin {
-                    WriteOrigin::User => binding.set_user(value),
+                    WriteOrigin::User => {
+                        let edit = registration.format_on_focus_exit.then_some(ParsedEdit {
+                            id: registration.inner.id,
+                            text: raw_value,
+                        });
+                        binding.set_user_with_edit(value, edit);
+                    }
                     WriteOrigin::Programmatic => binding.set_programmatic(value),
                 }
             }
@@ -3124,6 +3145,18 @@ mod parsed_input {
             binding.commit_without_validation();
         } else {
             binding.commit();
+        }
+    }
+
+    pub(super) fn end_edit<Value>(
+        binding: &impl TypedFieldBinding<Value>,
+        registration: &ParseBindingRegistration,
+    ) {
+        if registration.addresses(&binding.field_identity()) {
+            registration
+                .inner
+                .adapter
+                .clear_editing_text(registration.inner.id);
         }
     }
 
@@ -3168,21 +3201,16 @@ impl Drop for ParseBindingRegistrationInner {
 /// and moves when the scope re-addresses it (ADR-0026). Every clone of this handle shares that one
 /// mount, so each read and write passes its caller's own **Field Identity** to prove it still
 /// belongs to it.
+#[derive(Clone)]
 struct ParseBindingRegistration {
     inner: Rc<ParseBindingRegistrationInner>,
-}
-
-impl Clone for ParseBindingRegistration {
-    fn clone(&self) -> Self {
-        Self {
-            inner: Rc::clone(&self.inner),
-        }
-    }
+    format_on_focus_exit: bool,
 }
 
 impl ParseBindingRegistration {
     fn new(adapter: AdapterRuntime, reactivity: Rc<FormReactivity>, id: ParseBindingId) -> Self {
         Self {
+            format_on_focus_exit: false,
             inner: Rc::new(ParseBindingRegistrationInner {
                 adapter,
                 reactivity,
@@ -3238,10 +3266,24 @@ impl ParseBindingRegistration {
         }
     }
 
-    /// Returns this mount's opaque identity.
-    #[cfg(feature = "dioxus-field")]
-    fn id(&self) -> ParseBindingId {
-        self.inner.id
+    fn editing_text(&self, caller: &FieldIdentity) -> Option<String> {
+        if !self.format_on_focus_exit || !self.addresses(caller) {
+            return None;
+        }
+        let text = self.inner.adapter.editing_text(self.inner.id)?;
+        // Focus Exit notifies metadata, not typed value or parse-error subscribers.
+        self.inner.reactivity.track_field_metadata(caller);
+        Some(text)
+    }
+
+    // A caller can retain a binding clone beyond the lifetime of the control.
+    fn use_edit_cleanup(&self) {
+        let inner = Rc::downgrade(&self.inner);
+        dioxus_core::use_drop(move || {
+            if let Some(inner) = inner.upgrade() {
+                inner.adapter.clear_editing_text(inner.id);
+            }
+        });
     }
 
     /// Returns whether a caller's address is still the one this mount renders.
@@ -4556,7 +4598,7 @@ pub struct IntentFormHandle<Model, Intent, Error = String> {
 
 /// Which listeners a field mutation dispatches after its selector and validation side effects.
 enum FieldMutationDispatch {
-    ValueReplacement(FieldUpdateOrigin),
+    ValueReplacement(FieldUpdateOrigin, Option<ParsedEdit>),
     Blur,
 }
 
@@ -6450,7 +6492,7 @@ impl<Model: Clone, Error> FormHandle<Model, Error> {
     {
         let field = path.identity();
         let effects = self.write_core(|core| core.reset_field_with_effects(path));
-        self.adapter.retire_restored_raw_input(&field);
+        self.adapter.replace_input_text(&field, None);
         for effect in effects.into_collections() {
             let (collection, dropped_items) = effect.into_parts();
             for item in dropped_items {
@@ -9099,7 +9141,7 @@ impl<Model, Error> FormHandle<Model, Error> {
         let updated =
             self.write_core(|core| core.set_collection_item_field(collection, item, field, value));
         if updated {
-            self.adapter.retire_restored_raw_input(&identity);
+            self.adapter.replace_input_text(&identity, None);
             self.notify_collection_item_field_changed(collection_identity, identity.clone());
             self.dispatch_value_replacement_listeners(
                 identity,
@@ -9117,6 +9159,7 @@ impl<Model, Error> FormHandle<Model, Error> {
         item: CollectionItemIdentity,
         field: FieldPath<Item, Value>,
         value: Value,
+        edit: Option<ParsedEdit>,
     ) -> bool
     where
         Model: 'static,
@@ -9127,7 +9170,7 @@ impl<Model, Error> FormHandle<Model, Error> {
         let updated = self
             .write_core(|core| core.set_user_collection_item_field(collection, item, field, value));
         if updated {
-            self.adapter.retire_restored_raw_input(&identity);
+            self.adapter.replace_input_text(&identity, edit);
             self.notify_collection_item_field_user_changed(collection_identity, identity.clone());
             self.dispatch_value_replacement_listeners(
                 identity,
@@ -9285,7 +9328,7 @@ impl<Model, Error> FormHandle<Model, Error> {
             .expect("collection fields in the first slice must have static identities")
             .to_owned();
         let item_field = FieldIdentity::collection_item_value(collection_path, retained_item);
-        self.adapter.retire_restored_raw_input(&item_field);
+        self.adapter.replace_input_text(&item_field, None);
 
         self.notify_selectors(SelectorTransition::CollectionItemReplaced {
             collection,
@@ -10600,17 +10643,19 @@ impl<Model, Error> FormHandle<Model, Error> {
             dispatch,
         } = mutation;
 
-        if matches!(&dispatch, FieldMutationDispatch::ValueReplacement(_)) {
-            self.adapter.retire_restored_raw_input(&field);
-        }
+        let replacement = match dispatch {
+            FieldMutationDispatch::ValueReplacement(origin, edit) => {
+                self.adapter.replace_input_text(&field, edit);
+                Some(origin)
+            }
+            FieldMutationDispatch::Blur => None,
+        };
 
         for transition in selectors {
             self.notify_selectors(transition);
         }
 
-        let extends_eligible_replacement =
-            matches!(&dispatch, FieldMutationDispatch::ValueReplacement(_));
-        if extends_eligible_replacement {
+        if replacement.is_some() {
             self.core
                 .borrow_mut()
                 .begin_eligible_submit_continuation_follow_up();
@@ -10618,7 +10663,7 @@ impl<Model, Error> FormHandle<Model, Error> {
         if let Some(trigger) = validation_trigger {
             self.start_runtime_async_validation_for_field_event(field.clone(), trigger);
         }
-        if extends_eligible_replacement {
+        if replacement.is_some() {
             self.core
                 .borrow_mut()
                 .end_eligible_submit_continuation_follow_up();
@@ -10629,14 +10674,11 @@ impl<Model, Error> FormHandle<Model, Error> {
         // mutation can change what a validation subscriber should see. See issue #129.
         self.notify_validation_changed();
 
-        match dispatch {
-            FieldMutationDispatch::ValueReplacement(origin) => {
-                self.dispatch_value_replacement_listeners(field, field_name, origin);
-            }
-            FieldMutationDispatch::Blur => {
-                self.dispatch_form_blur_listeners(field.clone(), field_name);
-                self.dispatch_field_blur_listeners(field);
-            }
+        if let Some(origin) = replacement {
+            self.dispatch_value_replacement_listeners(field, field_name, origin);
+        } else {
+            self.dispatch_form_blur_listeners(field.clone(), field_name);
+            self.dispatch_field_blur_listeners(field);
         }
     }
 
@@ -10657,12 +10699,24 @@ impl<Model, Error> FormHandle<Model, Error> {
             field_name,
             selectors: vec![SelectorTransition::FieldValueChanged(field)],
             validation_trigger: validates_on_change.then_some(ValidationTrigger::Change),
-            dispatch: FieldMutationDispatch::ValueReplacement(FieldUpdateOrigin::Programmatic),
+            dispatch: FieldMutationDispatch::ValueReplacement(
+                FieldUpdateOrigin::Programmatic,
+                None,
+            ),
         });
     }
 
     /// Replaces one typed field value because of user input.
     pub fn set_user_field<Value>(&self, path: FieldPath<Model, Value>, value: Value) {
+        self.set_user_field_with_edit(path, value, None);
+    }
+
+    fn set_user_field_with_edit<Value>(
+        &self,
+        path: FieldPath<Model, Value>,
+        value: Value,
+        edit: Option<ParsedEdit>,
+    ) {
         let field = path.identity();
         let field_name = path.field_name().to_owned();
         let (effects, validates_on_change) = self.write_core(|core| {
@@ -10682,7 +10736,7 @@ impl<Model, Error> FormHandle<Model, Error> {
                 SelectorTransition::FieldMetadataChanged(field),
             ],
             validation_trigger: validates_on_change.then_some(ValidationTrigger::Change),
-            dispatch: FieldMutationDispatch::ValueReplacement(FieldUpdateOrigin::User),
+            dispatch: FieldMutationDispatch::ValueReplacement(FieldUpdateOrigin::User, edit),
         });
     }
 
@@ -11210,7 +11264,7 @@ impl<Model, Error> FileSelectionBinding<Model, Error> {
                 SelectorTransition::FieldMetadataChanged(field),
             ],
             validation_trigger: validates_on_change.then_some(ValidationTrigger::Change),
-            dispatch: FieldMutationDispatch::ValueReplacement(FieldUpdateOrigin::User),
+            dispatch: FieldMutationDispatch::ValueReplacement(FieldUpdateOrigin::User, None),
         });
     }
 
@@ -12054,6 +12108,14 @@ impl<Model, Item, Value, Error> Clone for CollectionParsedTextBinding<Model, Ite
 impl<Model: 'static, Item: 'static, Value, Error>
     CollectionParsedTextBinding<Model, Item, Value, Error>
 {
+    /// Keeps successfully parsed user text until Focus Exit, as on
+    /// [`ParsedTextBinding::format_on_focus_exit`]. The text follows the logical item on reorder.
+    #[must_use]
+    pub fn format_on_focus_exit(mut self) -> Self {
+        self.registration.format_on_focus_exit = true;
+        self
+    }
+
     /// Returns the rendered input name derived from the item's live index, or `None` when the
     /// item no longer resolves.
     pub fn name(&self) -> Option<String> {
@@ -12115,6 +12177,7 @@ impl<Model: 'static, Item: 'static, Value, Error>
 
     /// Reports that focus left this field's logical focus scope.
     pub fn on_focus_exit(&self) {
+        parsed_input::end_edit(&self.base, &self.registration);
         self.base.focus_exit();
     }
 
@@ -13655,9 +13718,8 @@ mod field_convention {
 
     /// The rendered text one mounted parse binding shows.
     ///
-    /// This is the same text [`ParsedTextBinding::value`] returns — Raw Input State while a Parse
-    /// Blocker stands, and the formatted field value otherwise — behind the [`Readable`] contract a
-    /// [`Binding<String>`] read needs. The rendered text is derived from two reactive sources
+    /// This is the same text [`ParsedTextBinding::value`] returns, including any preserved edit,
+    /// behind the [`Readable`] contract a [`Binding<String>`] read needs. The rendered text is derived
     /// rather than stored anywhere, so each read recomputes it into the mount's storage and hands
     /// out a reference to that.
     struct RenderedText<Model, Value, Error> {
@@ -13691,7 +13753,7 @@ mod field_convention {
 
         /// Reads without the [`Readable::peek`] promise of not subscribing.
         ///
-        /// Both sources are read through the form's own selector tracking, which subscribes the
+        /// The sources are read through the form's own selector tracking, which subscribes the
         /// current reactive scope or nothing at all when there is none (ADR-0029). A peek taken
         /// outside a reactive scope — every peek a widget takes from an event handler — therefore
         /// subscribes nothing, and one taken inside a scope conservatively subscribes it rather
@@ -13722,7 +13784,11 @@ mod field_convention {
             let read = ReadSignal::new(RenderedText {
                 binding: self.clone(),
             });
-            let identity = (self.base.field_handle(), self.registration.id());
+            let identity = (
+                self.base.field_handle(),
+                self.registration.inner.id,
+                self.registration.format_on_focus_exit,
+            );
             let writer = self.clone();
             let committer = self.clone();
             let focus_exiter = self.clone();
@@ -14221,6 +14287,21 @@ impl<Model, Value, Error> Clone for ParsedTextBinding<Model, Value, Error> {
 }
 
 impl<Model, Value, Error> ParsedTextBinding<Model, Value, Error> {
+    /// Keeps successfully parsed user text until focus leaves the widget.
+    ///
+    /// By default every successful input is immediately formatted. With this option, `1.` and
+    /// `1.0` remain editable as typed while the draft and validation already see `1.0`.
+    /// Commit alone does not format. Wire [`Self::onblur`] or report [`Self::on_focus_exit`]
+    /// from a custom widget. Text that failed to parse still survives Focus Exit.
+    ///
+    /// Replacing the value (even with an equal one), resetting, reinitializing or unmounting
+    /// discards the saved spelling.
+    #[must_use]
+    pub fn format_on_focus_exit(mut self) -> Self {
+        self.registration.format_on_focus_exit = true;
+        self
+    }
+
     /// Returns the rendered input name derived from the typed field path.
     pub fn name(&self) -> &str {
         self.base.name()
@@ -14274,6 +14355,7 @@ impl<Model, Value, Error> ParsedTextBinding<Model, Value, Error> {
 
     /// Reports that focus left this field's logical focus scope.
     pub fn on_focus_exit(&self) {
+        parsed_input::end_edit(&self.base, &self.registration);
         self.base.focus_exit();
     }
 

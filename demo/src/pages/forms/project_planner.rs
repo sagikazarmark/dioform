@@ -148,7 +148,8 @@ pub fn ProjectPlanner() -> Element {
     let currency = form.select(currency_path);
     let cap = use_number_with(&form, cap_path, parse_dollars_to_cents, |cents| {
         cents_to_dollars(*cents)
-    });
+    })
+    .format_on_focus_exit();
     let milestones = form.collection(milestones_path());
 
     let cap_oninput = cap.clone();
