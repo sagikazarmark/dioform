@@ -1,14 +1,39 @@
 # First-class Dioxus integration: signals-first dioform, `dioxus-field`, and custom registries
 
-Status: accepted plan, rev 4 (2026-08-27). Tracking issue:
-[#81](https://github.com/sagikazarmark/dioform/issues/81).
-Focus Exit compatibility is recorded by
-[ADR-0050](../adr/0050-map-field-convention-focus-exit-without-validation.md).
+**Status: completed** ([#81](https://github.com/sagikazarmark/dioform/issues/81)).
 
-This document is the in-repo source of truth for the Dioxus-integration initiative. It condenses two
-rounds of verified research (three parallel research passes each, plus an adversarial judge pass that
-spot-checked every load-bearing claim against primary sources) into the plan the implementation
-issues reference.
+## Outcome
+
+- **Phases 1–3:** Dioform implements Field Path Interchangeability and Field Signal Views.
+  `FieldHandle` implements `Readable` and converts directly to a `ReadSignal` prop. The optional
+  `dioxus-field` feature connects Dioform bindings and metadata to the Field Convention.
+  The convention and Conformance Kit now live in
+  [dioxus-field](https://github.com/sagikazarmark/dioxus-field), extracted with history and
+  [published](https://crates.io/crates/dioxus-field) as planned in
+  [ADR-0048](../adr/0048-incubate-dioxus-field-in-the-workspace-with-an-extraction-trigger.md).
+- **Phase 4:** Dioform added the tri-state checkbox binding. The
+  [daisyUI registry](https://github.com/sagikazarmark/dioxus-daisyui-components) ships all seven
+  proposed v1 controls with [conformance tests](https://github.com/sagikazarmark/dioxus-daisyui-components/tree/main/tests/conformance).
+  Controls track their own logical focus scopes instead of sharing a `focus-scope.js` helper.
+  Dioform handles Focus Exit separately from Commit
+  ([ADR-0050](../adr/0050-map-field-convention-focus-exit-without-validation.md)).
+  See the [registry gallery](../../demo/src/examples/dioxus_field_registry.rs) and
+  [complete form with managed submission](../../demo/src/examples/happy_path.rs).
+- **Phase 5:** The stock `dioxus-primitives` demo was
+  [dropped by decision](https://github.com/sagikazarmark/dioform/issues/91#issuecomment-5395849480).
+  [#92](https://github.com/sagikazarmark/dioform/issues/92#issuecomment-5402627942) records extraction
+  and publication. Upstream outreach and the Slider `on_value_commit` proposal remain optional.
+
+### Follow-ups
+
+- [Registry #69](https://github.com/sagikazarmark/dioxus-daisyui-components/issues/69):
+  compound `Select` and `Slider` update bindings but do not submit native form values.
+  `NativeSelect` already participates in browser submission.
+- [Dioform #150](https://github.com/sagikazarmark/dioform/issues/150): demonstrate progressive
+  submission end to end using existing registry controls such as `RadioGroup`.
+
+The original plan (rev 4, 2026-08-27) follows for historical context. Its version references,
+ecosystem findings, and proposed work reflect the time of writing.
 
 ## Verdict
 
