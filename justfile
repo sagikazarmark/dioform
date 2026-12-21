@@ -1,7 +1,7 @@
 set ignore-comments := true
 
 # The dioxus-daisyui-components revision the demo's vendored components come from.
-daisyui_components_rev := "706c7a0916b7a6450cd90c059a7395a47672ddbc"
+daisyui_components_rev := "672006923a0ac974610a74ceeaac5ba9471ee304"
 
 # List the recipes.
 [private]
