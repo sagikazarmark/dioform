@@ -7165,6 +7165,9 @@ impl<Model: Clone, Intent, Error> IntentFormHandle<Model, Intent, Error> {
     }
 
     /// Records a submit attempt and runs submit-triggered validators for this intent.
+    ///
+    /// As with [`FormHandle::validate_for_submit`], a parse error can block submission
+    /// even when this returns `true`. To submit, call [`Self::begin_submission`] directly.
     pub fn validate_for_submit(&self) -> bool
     where
         Intent: Clone + PartialEq + 'static,
@@ -8594,7 +8597,11 @@ impl<Model, Error> FormHandle<Model, Error> {
         finished
     }
 
-    /// Returns whether any form value differs from the baseline value.
+    /// Returns whether the typed draft differs from its baseline.
+    ///
+    /// Unparseable input leaves the typed value unchanged. A navigation guard that also
+    /// protects such edits can read `form.is_dirty() || !form.parse_errors().is_empty()`
+    /// in a reactive scope. See [`Self::parse_errors`].
     pub fn is_dirty(&self) -> bool
     where
         Model: PartialEq,
@@ -10581,6 +10588,44 @@ impl<Model, Error> FormHandle<Model, Error> {
     }
 
     /// Records a submit attempt and runs submit-triggered validators.
+    ///
+    /// `true` means the typed draft passed core submit validation: no blocking validation
+    /// errors or pending submit-relevant validation. A binding's parse error can still
+    /// block submission even when this returns `true`: the binding displays the unparseable
+    /// text while [`Self::snapshot`] retains the previous typed value.
+    ///
+    /// For a synchronous submission, call [`Self::begin_submission`] directly and use only
+    /// the snapshot returned by [`SubmitAttempt::Started`]. To read current known blockers
+    /// without recording an attempt, use [`Self::can_submit`] or [`Self::submit_availability`].
+    ///
+    /// ```
+    /// use dioform::{Form, FormHandle, SubmitBlocker};
+    ///
+    /// #[derive(Clone, PartialEq, Form)]
+    /// struct Point { x: f64 }
+    ///
+    /// let form = FormHandle::new(Point { x: 0.0 });
+    /// let x = form.number(Point::fields().x());
+    /// let guard_navigation = || form.is_dirty() || !form.parse_errors().is_empty();
+    ///
+    /// x.on_input("-");
+    /// assert_eq!(x.value(), "-");
+    /// assert_eq!(form.snapshot().x, 0.0);
+    /// assert!(!form.is_dirty()); // Only typed values count.
+    /// assert!(guard_navigation());
+    ///
+    /// // Compare the two actions: each records an attempt here.
+    /// assert!(form.validate_for_submit());
+    /// assert!(!form.can_submit());
+    /// assert_eq!(form.begin_submission().blocker(), Some(SubmitBlocker::ParseErrors));
+    /// assert_eq!(form.submit_attempt_count(), 2);
+    ///
+    /// x.on_input("0.00");
+    /// assert!(!guard_navigation()); // Parses to the baseline value.
+    /// let submitted = form.begin_submission().into_started().unwrap();
+    /// assert_eq!(submitted.value().x, 0.0);
+    /// form.finish_submission_success();
+    /// ```
     pub fn validate_for_submit(&self) -> bool {
         self.validate_intent_for_submit(())
     }
