@@ -46,7 +46,7 @@ dioxus = { version = "0.7", default-features = false, features = [
 # highlighter).
 dioxus-code = "0.1.2"
 # Dependencies added by `dx components add` for the vendored daisyUI components.
-dioxus-field = { version = "0.9.0", default-features = false }
+dioxus-field = { version = "0.10.0", default-features = false }
 dioxus-primitives = { git = "https://github.com/DioxusLabs/components", rev = "8db95e8d6e024f3181547100ba74724db0793780", version = "0.0.1", default-features = false, features = [
     "router",
 ] }
