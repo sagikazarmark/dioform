@@ -45,9 +45,7 @@ dioxus = { version = "0.7", default-features = false, features = [
 # macro embeds a pre-highlighted span tree at build time (no runtime
 # highlighter).
 dioxus-code = "0.1.2"
-# What the daisyUI components vendored into `src/components/daisyui` are built
-# from. Both entries are written by `dx components add`, which
-# `just demo components` re-runs to pull the vendored copies forward.
+# Dependencies added by `dx components add` for the vendored daisyUI components.
 dioxus-field = { version = "0.9.0", default-features = false }
 dioxus-primitives = { git = "https://github.com/DioxusLabs/components", rev = "8db95e8d6e024f3181547100ba74724db0793780", version = "0.0.1", default-features = false, features = [
     "router",

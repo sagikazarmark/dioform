@@ -29,7 +29,6 @@ interoperability, not as the main addressing mechanism.
 
 - `dioform-core`: renderer-agnostic form draft, field path, validation, submission, reset, reinitialization, async validation, debounce, stale-result, and observer semantics.
 - `dioform`: Dioxus-facing `FormConfig`, hooks, explicit `FormHandle` APIs, headless bindings, parse blockers, managed submission, async validation task spawning, debounced validation timers, cleanup guards, and an explicit `advanced` module for low-level core/runtime/serialization types.
-- `dioxus-field`: form-library-agnostic value binding, Commit and Focus Exit reports, metadata, context, and headless field-part conventions for Dioxus widget registries.
 - `dioform-derive`: `#[derive(Form)]` and `#[derive(FieldGroup)]` support for named form structs.
 - `dioform-fullstack`: Dioxus Fullstack submit adapters mapping server payloads into structured submit errors.
 - `dioform-garde`: optional renderer-agnostic `garde` validation adapter for mapping external diagnostics into Dioform validation errors.
@@ -103,8 +102,8 @@ or another renderer, depend directly on core and the derive crate:
 
 ```toml
 [dependencies]
-dioform-core = "0.7"
-dioform-derive = "0.7"
+dioform-core = "0.11"
+dioform-derive = "0.11"
 ```
 
 Use the model-level `#[form(crate = "…")]` attribute to select the generated
@@ -205,19 +204,13 @@ The first release intentionally keeps form drafts form-owned, reinitialization e
 
 ## Development
 
-The `devenv` shell supplies the toolchain. CI runs the [`just`](https://just.systems)
-recipes in the `justfile` inside it, against the locked dependency set; `just ci` runs the
-same checks locally:
+In the `devenv` shell, run `just ci` to run the [CI](.github/workflows/ci.yaml)
+checks locally and build the demo for Cloudflare. To run individual checks, see the
+[workspace recipes](justfile) and [demo recipes](demo/justfile).
 
-- `just fmt`, `just clippy`, `just test`, `just package` (`cargo publish --dry-run`),
-  `just doc`, `just audit` and `just deny` for this workspace
-- `just demo test`, `just demo build`, `just demo e2e` and
-  `just demo components-check` for the `demo/` workspace
-
-[CI](.github/workflows/ci.yaml) runs the tests on pull requests and pushes to `main`.
-Same-repository pull requests also get a demo preview unless opened by a bot.
-The [Deploy](.github/workflows/deploy.yaml)
-workflow publishes the demo on pushes to `main`.
+CI runs on pull requests and pushes to `main`. The [Deploy](.github/workflows/deploy.yaml)
+workflow creates demo previews for same-repository pull requests opened by people
+and handles production deployments.
 
 Releases are cut from `main` by dispatching the `Release` workflow, with an exact version
 or a patch, minor, or major bump: it bumps the shared workspace version with

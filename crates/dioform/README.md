@@ -21,7 +21,7 @@ own `Error` type through `FormHandle<Model, Error>` or `FormConfig<Model, Error>
 
 ```toml
 [dependencies]
-dioform = "0.1.1"
+dioform = "0.11"
 ```
 
 ## Quick Start

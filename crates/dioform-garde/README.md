@@ -87,7 +87,7 @@ in the workspace for usage patterns and dependency guidance.
 
 ```toml
 [dependencies]
-dioform-garde = "0.1.1"
+dioform-garde = "0.11"
 garde = { version = "0.23", features = ["derive"] }
 ```
 

@@ -46,9 +46,9 @@ and a nested project planner, combining several features per page.
 ## Prerequisites
 
 The root devenv shell supplies Rust, the `wasm32-unknown-unknown` target, npm, a
-wasm-capable LLVM Clang, `just`, `dx`, `wasm-bindgen`, `worker-build` and Wrangler at the
-versions `Cargo.lock` pins, and the Playwright browsers at the version `package-lock.json`
-pins. Without devenv, install the equivalent tools yourself.
+wasm-capable LLVM Clang, `just`, `dx`, `wasm-bindgen`, `worker-build` and the Playwright
+browsers. Without devenv, install the equivalent tools yourself. The demo recipes install
+the Cloudflare CLI and Wrangler from `package-lock.json` with `npm ci`.
 
 ## Run locally
 
@@ -107,15 +107,14 @@ just prepare-cloudflare
 npm exec -- cf previews deploy --preview-name my-preview
 ```
 
-[CI](../.github/workflows/ci.yaml) runs the native tests, component checks and Playwright
-suite on PRs and pushes to `main`.
-For same-repo PRs opened by a person, [`cf-preview`](../.github/actions/cf-preview/action.yaml)
-builds and deploys `pr-<number>` in one `cf previews deploy` invocation and updates the PR comment.
+[CI](../.github/workflows/ci.yaml) runs the native tests and Playwright suite on pull
+requests and pushes to `main`.
 
-[Deploy](../.github/workflows/deploy.yaml) runs only on pushes to `main` and publishes
-the [prebuilt demo](../.github/workflows/build-demo.yaml) with
-[`cf-deploy`](../.github/actions/cf-deploy/action.yaml). Both workflows authenticate with
-Cloudflare STS (GitHub OIDC) and publish links in the job summary and GitHub environment.
+[Deploy](../.github/workflows/deploy.yaml) authenticates with Cloudflare STS (GitHub OIDC).
+For same-repository pull requests opened by a person,
+[`cf-preview`](../.github/actions/cf-preview/action.yaml) builds and deploys `pr-<number>`
+and updates the PR comment. The production job uses
+[`cf-deploy`](../.github/actions/cf-deploy/action.yaml) to build and deploy the demo.
 
 ## daisyUI components
 
@@ -125,21 +124,7 @@ registry. `dx components add` copies component source into the project rather th
 crate, so the files are checked in and compiled as part of the demo. They are generated: change
 them upstream, not here.
 
-Because the copies drift silently as the registry moves, `just demo components` reinstalls every
-component already under `src/components/daisyui` from the registry at the revision
-`daisyui_components_rev` in the `justfile` pins. To pull the copies forward, bump that revision
-and run it:
-
-```sh
-just demo components                 # reinstall at the pinned revision
-just demo components <rev>           # or try another revision without bumping the pin
-```
-
-`just demo components-check` runs in CI and fails when what is committed is not what the
-registry produces at the pinned revision.
-
-To add a component the demo does not vendor yet, run `dx` directly once; the recipe picks it up
-from then on:
+To add a component, run `dx components add` from `demo/`. For example:
 
 ```sh
 dx components add \
@@ -149,6 +134,4 @@ dx components add \
 cargo fmt
 ```
 
-`dx components add` also writes the `dioxus-field` and `dioxus-primitives` entries the components
-need into `Cargo.toml`. The recipe does not carry those back, so a new component that needs a new
-crate has to be added this way.
+`dx components add` also updates `Cargo.toml` with the component's dependencies.
