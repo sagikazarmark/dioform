@@ -288,6 +288,75 @@ mod tests {
     }
 
     #[test]
+    fn field_context_hook_keeps_focus_and_metadata_live_when_the_target_changes() {
+        struct Probe {
+            form: RefCell<FormHandle<DerivedSignupForm>>,
+            password: Cell<bool>,
+            context: RefCell<Option<FieldContext>>,
+        }
+
+        fn render(probe: Rc<Probe>) -> Element {
+            let fields = DerivedSignupForm::fields();
+            let path = if probe.password.get() {
+                fields.password()
+            } else {
+                fields.email()
+            };
+            let context = probe.form.borrow().text(path).use_field_context();
+            let value = (context.resolve::<String>().read)();
+            probe.context.replace(Some(context));
+            rsx! { "{value}" }
+        }
+
+        let signup = || {
+            FormHandle::new(DerivedSignupForm {
+                email: "first".into(),
+                password: String::new(),
+            })
+        };
+        let first = signup();
+        let probe = Rc::new(Probe {
+            form: RefCell::new(first.clone()),
+            password: Cell::new(false),
+            context: RefCell::new(None),
+        });
+        let mut dom = VirtualDom::new_with_props(render, Rc::clone(&probe));
+        dom.rebuild_in_place();
+        let context = || probe.context.borrow().clone().unwrap();
+        let email = context().resolve::<String>();
+        let focus = context().focus_request();
+        let meta = context().meta().unwrap();
+        assert_eq!(meta.name().as_deref(), Some("email"));
+        email.write("edited".into(), ChangeOrigin::User);
+        render_reactive_updates(&mut dom);
+        assert!(meta.dirty() && meta.touched());
+        assert!(email.read == context().resolve::<String>().read);
+
+        probe.password.set(true);
+        dom.mark_dirty(ScopeId::APP);
+        render_reactive_updates(&mut dom);
+        assert_eq!(meta.name().as_deref(), Some("password"));
+        assert!(!meta.dirty() && !meta.touched());
+        let password = context().resolve::<String>();
+        assert_eq!((password.read)(), "");
+        assert_eq!((email.read)(), "edited");
+
+        let second = signup();
+        probe.form.replace(second.clone());
+        dom.mark_dirty(ScopeId::APP);
+        render_reactive_updates(&mut dom);
+        assert_eq!(focus, context().focus_request());
+        context()
+            .resolve::<String>()
+            .write("new".into(), ChangeOrigin::User);
+        assert_eq!(
+            second.field_value(DerivedSignupForm::fields().password()),
+            "new"
+        );
+        assert_eq!((password.read)(), "");
+    }
+
+    #[test]
     fn checkbox_binding_drives_field_convention_metadata_and_errors() {
         let form = FormHandle::new_with_error_type(CheckboxForm { accepted: false })
             .with_id_namespace("terms");

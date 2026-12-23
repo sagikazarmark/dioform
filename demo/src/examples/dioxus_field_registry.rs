@@ -63,6 +63,11 @@ pub fn DioxusFieldRegistryExample() -> Element {
         handle
     });
     let fields = RegistryProfile::fields();
+    // One hook per control keeps its focus request stable and its metadata reactive.
+    let display_name = form.text(fields.display_name()).use_field_context();
+    let bio = form.textarea(fields.bio()).use_field_context();
+    let visibility = form.radio_group(fields.visibility()).use_field_context();
+    let analytics = form.checkbox(fields.analytics()).use_field_context();
     let snapshot = form.snapshot();
     let visibility_options = [
         ("public", "Public"),
@@ -76,7 +81,7 @@ pub fn DioxusFieldRegistryExample() -> Element {
                 DemoPane { label: "Vendored registry components",
                     div { class: "space-y-5",
                         InputField {
-                            context: form.text(fields.display_name()),
+                            context: display_name,
                             label: "Display name",
                             description: "The registry generates and registers the description and error ids.",
                             class: "min-w-0 w-full",
@@ -85,7 +90,7 @@ pub fn DioxusFieldRegistryExample() -> Element {
                         }
 
                         TextareaField {
-                            context: form.textarea(fields.bio()),
+                            context: bio,
                             label: "Short bio",
                             description: "The registry commits this field when the native change event ends the edit.",
                             class: "min-w-0 w-full",
@@ -94,7 +99,7 @@ pub fn DioxusFieldRegistryExample() -> Element {
                         }
 
                         DaisyField {
-                            context: form.radio_group(fields.visibility()),
+                            context: visibility,
                             class: "min-w-0 grid-cols-1",
                             FieldLabel {
                                 id: "registry-visibility-label",
@@ -119,7 +124,7 @@ pub fn DioxusFieldRegistryExample() -> Element {
                         }
 
                         DaisyField {
-                            context: form.checkbox(fields.analytics()),
+                            context: analytics,
                             class: "min-w-0 grid-cols-1",
                             FieldLabel {
                                 id: "registry-analytics-label",

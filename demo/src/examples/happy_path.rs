@@ -106,7 +106,8 @@ fn status_label(status: Option<SubmitStatus>) -> String {
 pub fn HappyPathExample() -> Element {
     let form = use_form_handle(build_form);
     let fields = WorkshopRegistration::fields();
-    let preferences = Preferences::mount(fields.preferences());
+    // Reuse the group's composed paths across renders.
+    let preferences = use_hook(|| Preferences::mount(fields.preferences()));
     let seats = use_number(&form, fields.seats());
     let seats_state = seats.clone();
     let submit = form.managed_submit();

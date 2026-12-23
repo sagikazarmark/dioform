@@ -4,6 +4,26 @@ The Dioxus adapter provides headless controlled binding helpers. They expose nam
 event-oriented methods, parse state where needed, and accessibility metadata, but applications own
 all markup, option rendering, labels, styling, and layout.
 
+## Registry controls
+
+With the `dioxus-field` feature, call `use_field_context()` once per control, unconditionally
+at the top of the component. It keeps the focus request stable and updates signal-backed
+metadata such as the rendered name, dirty state, and visible errors.
+
+```rust
+let email = form.text(fields.email()).use_field_context();
+
+rsx! {
+    InputField { context: email, label: "Email" }
+}
+```
+
+The hook and direct conversions to `Binding` or `FieldContext` reuse the signal and callbacks
+for each interchangeable binding in the current component scope. A different form, path, or
+parsed binding mount gets its own binding. For a fixed composed path, build it once with
+`use_hook` and clone it on each render: independently joined paths have distinct accessors.
+See the [registry example](../demo/src/examples/dioxus_field_registry.rs).
+
 ## Event Handlers
 
 Dioxus event handlers are `'static` closures, so each one must own what it captures. A binding is a

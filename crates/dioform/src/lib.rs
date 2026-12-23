@@ -4671,7 +4671,9 @@ where
 ///
 /// With the `dioxus-field` feature enabled, compatible values can also convert directly into a
 /// `dioxus_field::Binding` or `dioxus_field::FieldContext`. Binding identity combines the
-/// [`FormHandle`]'s observable identity with [`FieldPath`] interchangeability.
+/// [`FormHandle`]'s observable identity with [`FieldPath`] interchangeability. Conversions reuse
+/// the same binding within a component scope. Hoist composed paths with `use_hook` and clone
+/// them, since independently composed paths are not interchangeable.
 pub struct FieldHandle<Model, Value, Error = String> {
     handle: FormHandle<Model, Error>,
     path: FieldPath<Model, Value>,
@@ -13582,11 +13584,60 @@ impl<Model, Value, Error> RadioGroupBinding<Model, Value, Error> {
 #[cfg(feature = "dioxus-field")]
 mod field_convention {
     use super::*;
-    use dioxus_core::Callback;
+    use dioxus_core::{Callback, Runtime, has_context, use_hook};
     use dioxus_field::{
         Binding, ChangeOrigin, FieldContext, FieldMeta, FieldMetaValues, use_field_meta_state,
     };
     use dioxus_hooks::{use_effect, use_reactive};
+
+    // Both ReadSignal::new and Callback::new allocate until the producing scope drops.
+    // Share only within that scope (never inherit a parent's cache), and use the exact
+    // identity promised to dioxus-field. The field index merely narrows the lookup.
+    struct ScopeBindings<Key, Value: 'static> {
+        fields: BTreeMap<FieldIdentity, Vec<(Key, Binding<Value>)>>,
+    }
+
+    fn scoped_binding<Key: Clone + PartialEq + 'static, Value: 'static>(
+        field: FieldIdentity,
+        identity: Key,
+        create: impl FnOnce(Key) -> Binding<Value>,
+    ) -> Binding<Value> {
+        let cache = has_context::<Rc<RefCell<ScopeBindings<Key, Value>>>>().unwrap_or_else(|| {
+            provide_context(Rc::new(RefCell::new(ScopeBindings {
+                fields: BTreeMap::new(),
+            })))
+        });
+        let mut cache = cache.borrow_mut();
+        let entries = cache.fields.entry(field).or_default();
+        if let Some((_, binding)) = entries.iter().find(|(key, _)| *key == identity) {
+            return binding.clone();
+        }
+
+        // A temporary owner override must not shorten the cached handles' lifetime.
+        let owner = Runtime::current().current_owner::<UnsyncStorage>();
+        let binding = with_owner(owner, || create(identity.clone()));
+        entries.push((identity, binding.clone()));
+        binding
+    }
+
+    macro_rules! field_context_hook {
+        ($value:ty, $stored:ty) => {
+            /// Returns a Field Context with a stable focus request and live, signal-backed
+            /// metadata. Call this hook unconditionally once per control. Changing the form
+            /// or field selects its binding; previously returned bindings keep their target.
+            pub fn use_field_context(&self) -> FieldContext
+            where
+                Model: 'static,
+                Error: Clone + fmt::Display + 'static,
+                $stored: PartialEq + 'static,
+                Binding<$value>: From<Self>,
+            {
+                use_hook(FieldContext::empty)
+                    .with_binding(Binding::<$value>::from(self.clone()))
+                    .with_meta(self.meta())
+            }
+        };
+    }
 
     fn use_convention_meta(values: FieldMetaValues) -> FieldMeta {
         let meta = use_field_meta_state(values.clone());
@@ -13598,31 +13649,36 @@ mod field_convention {
     }
 
     impl<Model, Value, Error> FieldHandle<Model, Value, Error> {
+        field_context_hook!(Value, Value);
+
         fn convention_binding(&self) -> Binding<Value>
         where
             Model: 'static,
             Value: Clone + PartialEq + 'static,
             Error: 'static,
         {
-            let read = ReadSignal::new(self.clone());
-            let identity = self.clone();
-            let writer = self.clone();
-            let committer = self.clone();
-            let focus_exiter = self.clone();
-            let write = Callback::new(move |(value, origin)| match origin {
-                ChangeOrigin::User => writer.handle.set_user_field(writer.path.clone(), value),
-                ChangeOrigin::Programmatic => writer.handle.set_field(writer.path.clone(), value),
-            });
-            let commit =
-                Callback::new(move |()| committer.handle.commit_field(committer.path.clone()));
-            let focus_exit = Callback::new(move |()| {
-                focus_exiter
-                    .handle
-                    .mark_field_blurred(focus_exiter.path.clone());
-            });
+            scoped_binding(self.path.identity(), self.clone(), |identity| {
+                let read = ReadSignal::new(self.clone());
+                let writer = self.clone();
+                let committer = self.clone();
+                let focus_exiter = self.clone();
+                let write = Callback::new(move |(value, origin)| match origin {
+                    ChangeOrigin::User => writer.handle.set_user_field(writer.path.clone(), value),
+                    ChangeOrigin::Programmatic => {
+                        writer.handle.set_field(writer.path.clone(), value)
+                    }
+                });
+                let commit =
+                    Callback::new(move |()| committer.handle.commit_field(committer.path.clone()));
+                let focus_exit = Callback::new(move |()| {
+                    focus_exiter
+                        .handle
+                        .mark_field_blurred(focus_exiter.path.clone());
+                });
 
-            Binding::new_with_identity(read, write, commit, identity)
-                .with_focus_exit_using_identity(focus_exit)
+                Binding::new_with_identity(read, write, commit, identity)
+                    .with_focus_exit_using_identity(focus_exit)
+            })
         }
 
         fn convention_meta_values(&self, formatter: impl Fn(&Error) -> String) -> FieldMetaValues
@@ -13701,6 +13757,8 @@ mod field_convention {
     macro_rules! impl_scalar_field_convention {
         ([$($generic:ident),*] $binding:ty => $value:ty) => {
             impl<Model, Error, $($generic,)*> $binding {
+                field_context_hook!($value, $value);
+
                 /// Produces signal-backed presentation metadata for the Field Convention.
                 ///
                 /// Visible validation errors are formatted with [`fmt::Display`]. This method is a
@@ -13820,37 +13878,41 @@ mod field_convention {
     }
 
     impl<Model, Value, Error> ParsedTextBinding<Model, Value, Error> {
+        field_context_hook!(String, Value);
+
         fn convention_binding(&self) -> Binding<String>
         where
             Model: 'static,
             Value: 'static,
             Error: 'static,
         {
-            let read = ReadSignal::new(RenderedText {
-                binding: self.clone(),
-            });
             let identity = (
                 self.base.field_handle(),
                 self.registration.inner.id,
                 self.registration.format_on_focus_exit,
             );
-            let writer = self.clone();
-            let committer = self.clone();
-            let focus_exiter = self.clone();
-            let write = Callback::new(move |(value, origin): (String, ChangeOrigin)| {
-                writer.write_rendered(
-                    value,
-                    match origin {
-                        ChangeOrigin::User => parsed_input::WriteOrigin::User,
-                        ChangeOrigin::Programmatic => parsed_input::WriteOrigin::Programmatic,
-                    },
-                );
-            });
-            let commit = Callback::new(move |()| committer.on_commit());
-            let focus_exit = Callback::new(move |()| focus_exiter.on_focus_exit());
+            scoped_binding(identity.0.path.identity(), identity, |identity| {
+                let read = ReadSignal::new(RenderedText {
+                    binding: self.clone(),
+                });
+                let writer = self.clone();
+                let committer = self.clone();
+                let focus_exiter = self.clone();
+                let write = Callback::new(move |(value, origin): (String, ChangeOrigin)| {
+                    writer.write_rendered(
+                        value,
+                        match origin {
+                            ChangeOrigin::User => parsed_input::WriteOrigin::User,
+                            ChangeOrigin::Programmatic => parsed_input::WriteOrigin::Programmatic,
+                        },
+                    );
+                });
+                let commit = Callback::new(move |()| committer.on_commit());
+                let focus_exit = Callback::new(move |()| focus_exiter.on_focus_exit());
 
-            Binding::new_with_identity(read, write, commit, identity)
-                .with_focus_exit_using_identity(focus_exit)
+                Binding::new_with_identity(read, write, commit, identity)
+                    .with_focus_exit_using_identity(focus_exit)
+            })
         }
 
         fn convention_meta_values(&self, formatter: impl Fn(&Error) -> String) -> FieldMetaValues
@@ -13982,6 +14044,8 @@ mod field_convention {
     }
 
     impl<Model, Error> OptionalTextBinding<Model, Error> {
+        field_context_hook!(String, Option<String>);
+
         /// Produces the Field Convention binding over this field's rendered text.
         ///
         /// The read renders `None` as `""`; a write applies the ADR-0046 presence rule — exactly
@@ -13994,27 +14058,29 @@ mod field_convention {
             Model: 'static,
             Error: 'static,
         {
-            let read = ReadSignal::new(RenderedOptionalText {
-                field: self.base.field_handle(),
-            });
             // With no parser or formatter to vary, the field handle alone proves
             // interchangeability.
             let identity = self.base.field_handle();
-            let writer = self.clone();
-            let committer = self.clone();
-            let focus_exiter = self.clone();
-            let write = Callback::new(move |(value, origin): (String, ChangeOrigin)| {
-                let value = (!value.is_empty()).then_some(value);
-                match origin {
-                    ChangeOrigin::User => writer.base.set_user(value),
-                    ChangeOrigin::Programmatic => writer.base.set_programmatic(value),
-                }
-            });
-            let commit = Callback::new(move |()| committer.on_commit());
-            let focus_exit = Callback::new(move |()| focus_exiter.on_focus_exit());
+            scoped_binding(identity.path.identity(), identity, |identity| {
+                let read = ReadSignal::new(RenderedOptionalText {
+                    field: self.base.field_handle(),
+                });
+                let writer = self.clone();
+                let committer = self.clone();
+                let focus_exiter = self.clone();
+                let write = Callback::new(move |(value, origin): (String, ChangeOrigin)| {
+                    let value = (!value.is_empty()).then_some(value);
+                    match origin {
+                        ChangeOrigin::User => writer.base.set_user(value),
+                        ChangeOrigin::Programmatic => writer.base.set_programmatic(value),
+                    }
+                });
+                let commit = Callback::new(move |()| committer.on_commit());
+                let focus_exit = Callback::new(move |()| focus_exiter.on_focus_exit());
 
-            Binding::new_with_identity(read, write, commit, identity)
-                .with_focus_exit_using_identity(focus_exit)
+                Binding::new_with_identity(read, write, commit, identity)
+                    .with_focus_exit_using_identity(focus_exit)
+            })
         }
 
         /// Produces signal-backed presentation metadata for the Field Convention.
@@ -14154,44 +14220,45 @@ mod field_convention {
             Value: Clone + PartialEq + 'static,
             Error: 'static,
         {
-            let read = ReadSignal::new(SelectedValue {
-                field: self.clone(),
-            });
-            // With no parser or formatter to vary, the field handle alone proves
-            // interchangeability.
-            let identity = self.clone();
-            let writer = self.clone();
-            let committer = self.clone();
-            let focus_exiter = self.clone();
-            let write = Callback::new(move |(value, origin): (Option<Value>, ChangeOrigin)| {
-                let Some(value) = value else {
-                    let value_type = std::any::type_name::<Value>();
-                    tracing::error!(
-                        target: "dioform",
-                        field_name = writer.path.field_name(),
-                        value_type,
-                        "refused a Field Convention write of `None` to a required select \
-                         binding: the field's value type has no unselected state (ADR-0054)"
-                    );
-                    return;
-                };
-                match origin {
-                    ChangeOrigin::User => writer.handle.set_user_field(writer.path.clone(), value),
-                    ChangeOrigin::Programmatic => {
-                        writer.handle.set_field(writer.path.clone(), value)
+            scoped_binding(self.path.identity(), self.clone(), |identity| {
+                let read = ReadSignal::new(SelectedValue {
+                    field: self.clone(),
+                });
+                let writer = self.clone();
+                let committer = self.clone();
+                let focus_exiter = self.clone();
+                let write = Callback::new(move |(value, origin): (Option<Value>, ChangeOrigin)| {
+                    let Some(value) = value else {
+                        let value_type = std::any::type_name::<Value>();
+                        tracing::error!(
+                            target: "dioform",
+                            field_name = writer.path.field_name(),
+                            value_type,
+                            "refused a Field Convention write of `None` to a required select \
+                             binding: the field's value type has no unselected state (ADR-0054)"
+                        );
+                        return;
+                    };
+                    match origin {
+                        ChangeOrigin::User => {
+                            writer.handle.set_user_field(writer.path.clone(), value)
+                        }
+                        ChangeOrigin::Programmatic => {
+                            writer.handle.set_field(writer.path.clone(), value)
+                        }
                     }
-                }
-            });
-            let commit =
-                Callback::new(move |()| committer.handle.commit_field(committer.path.clone()));
-            let focus_exit = Callback::new(move |()| {
-                focus_exiter
-                    .handle
-                    .mark_field_blurred(focus_exiter.path.clone());
-            });
+                });
+                let commit =
+                    Callback::new(move |()| committer.handle.commit_field(committer.path.clone()));
+                let focus_exit = Callback::new(move |()| {
+                    focus_exiter
+                        .handle
+                        .mark_field_blurred(focus_exiter.path.clone());
+                });
 
-            Binding::new_with_identity(read, write, commit, identity)
-                .with_focus_exit_using_identity(focus_exit)
+                Binding::new_with_identity(read, write, commit, identity)
+                    .with_focus_exit_using_identity(focus_exit)
+            })
         }
 
         /// Produces Field Convention metadata for a required-valued select binding.
@@ -14223,6 +14290,8 @@ mod field_convention {
     macro_rules! impl_selection_field_convention {
         ($binding:ty) => {
             impl<Model, Value, Error> $binding {
+                field_context_hook!(Option<Value>, Value);
+
                 /// Produces signal-backed presentation metadata for the Field Convention.
                 ///
                 /// A required-valued select reports `required: true` (ADR-0054). Visible
@@ -15513,6 +15582,31 @@ mod tests {
 
         adopter.cleanup();
         owner.cleanup();
+    }
+
+    #[cfg(feature = "dioxus-field")]
+    #[test]
+    fn field_context_rerenders_reuse_scope_allocations() {
+        use dioxus_field::FieldContext;
+
+        fn render(form: FormHandle<Contact>) -> Element {
+            std::hint::black_box(FieldContext::from(form.text(email())));
+            VNode::empty()
+        }
+
+        let form = contact_form();
+        let baseline = Rc::strong_count(&form.core);
+        let mut dom = VirtualDom::new_with_props(render, form.clone());
+        dom.rebuild_in_place();
+        let mounted = Rc::strong_count(&form.core);
+        for _ in 0..10 {
+            dom.mark_dirty(dioxus_core::ScopeId::APP);
+            dom.render_immediate_to_vec();
+        }
+        // Each fresh ReadSignal and callback would retain another handle to the form.
+        assert_eq!(Rc::strong_count(&form.core), mounted);
+        drop(dom);
+        assert_eq!(Rc::strong_count(&form.core), baseline);
     }
 
     /// The rendered-text slot behind the optional-text Field Convention conversion is form-owned
