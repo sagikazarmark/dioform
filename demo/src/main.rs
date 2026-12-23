@@ -7,17 +7,29 @@
 //! (reusable presentation), [`pages`] (grouped by navigation section), and [`examples`] (the
 //! small components the pages both mount and quote).
 //!
-//! `dioxus::launch` runs both halves: on the wasm client it hydrates the app,
-//! on the Axum server it serves the app plus every registered `#[server]`
-//! function. The Cloudflare Worker backend is a separate crate, see `worker/`.
+//! The native server adds a browser POST route alongside Dioxus server functions.
+//! The Cloudflare Worker backend is a separate crate, see `worker/`.
 
 mod app;
+#[cfg(feature = "server")]
+mod browser_post;
 mod components;
 mod examples;
 mod pages;
 mod server_api;
 mod signup;
 
+#[cfg(not(feature = "server"))]
 fn main() {
     dioxus::launch(app::App);
+}
+
+#[cfg(feature = "server")]
+fn main() {
+    dioxus::serve(|| async {
+        Ok(dioxus::server::router(app::App).route(
+            "/api/browser-post",
+            axum::routing::post(browser_post::receipt),
+        ))
+    });
 }

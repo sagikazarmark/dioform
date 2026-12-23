@@ -9,7 +9,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-axum = { version = "0.8", default-features = false, features = ["json"] }
+axum = { version = "0.8", default-features = false, features = ["form", "json"] }
 serde = { version = "1", features = ["derive"] }
 tower-service = "0.3"
 worker = { version = "0.9", features = ["http", "axum"] }
