@@ -4,18 +4,21 @@ A docs-by-example gallery for `dioform`.
 
 ## Build targets
 
-The crate builds for four targets via Cargo features (mirroring the `dioxus-clerk` demo):
+The app is the `demo` crate, which builds for three targets via Cargo features:
 
 | Feature         | What it is                                                                           |
 | --------------- | ------------------------------------------------------------------------------------ |
 | `web`           | Cloudflare-SPA client; reaches the backend by fetching the Worker's `/api/*` routes. |
 | `fullstack-web` | Native fullstack client; calls Dioxus server functions directly.                     |
 | `server`        | Native fullstack server (SSR + server functions).                                    |
-| `worker`        | Cloudflare Worker `cdylib`; static assets plus the `/api/*` routes.                  |
+
+The Cloudflare Worker that serves the `web` build is a separate crate in [`worker/`](worker):
+static assets plus the `/api/*` routes.
 
 Cloudflare Workers can't run Dioxus fullstack (server functions pull in Tokio networking paths
 that don't compile for Workers), so the Worker reimplements the one server-backed example as a
-plain Axum route. `src/signup.rs` keeps the actual rule in one place.
+plain Axum route. `src/signup.rs` keeps the actual rule in one place: the Worker
+includes that file by path.
 
 ## What it covers
 
@@ -49,48 +52,70 @@ pins. Without devenv, install the equivalent tools yourself.
 
 ## Run locally
 
-From the repository root, in the devenv shell:
+In the devenv shell:
 
 ```sh
-just demo-css                          # compile assets/style.css (or, in demo/: npm run watch)
-cd demo
-dx serve --fullstack \
-  @client --platform web --no-default-features --features fullstack-web \
-  @server --platform server --no-default-features --features server
+devenv up demo:serve
 ```
+
+This builds the assets, then runs two devenv processes side by side ([`_devenv.nix`](_devenv.nix)):
+`demo:serve` (the app) and `demo:assets` (its stylesheet), both rebuilding on change. The app gets
+the first free port from 8080 up; its log shows which.
+
+Without devenv, run `just build-assets` in `demo/`, then `just watch-assets` and `just serve`, each
+in its own terminal.
 
 `--features fullstack-web` is required: the plain `web` feature is the Cloudflare-SPA client
 (its backend calls target the Worker), while `fullstack-web` calls the local server functions.
-`assets/style.css` is generated from `style.css` (Tailwind + daisyUI) and is git-ignored, so run
-`just demo-css` before the first `dx serve`, and rerun `npm run build` after editing RSX classes
-(`npm run watch` rebuilds on change).
+`assets/style.css` is generated from `style.css` (Tailwind + daisyUI) and is git-ignored.
 
 ## Build, test and deploy
 
 ```sh
-just demo-test             # native tests
-just demo-build            # the Worker bundle: dist/public (the SPA) and dist/worker
-just demo-build-fullstack  # release build of the native fullstack app (not deployed)
-just demo-e2e              # Playwright suite against the fullstack build
-just demo-screenshots      # every page at mobile, tablet and desktop sizes, into build/screenshots
+just demo test             # native tests
+just demo build            # the Worker and the SPA, packaged into .cloudflare/output/v1
+just demo e2e              # Playwright suite against the running demo
+just demo screenshots      # every page at mobile, tablet and desktop sizes, into build/screenshots
+just demo screenshots --project desktop  # only the 1440x900 viewport
 ```
 
-`just demo-e2e` and `just demo-screenshots` serve the fullstack build from
-`target/fullstack` on port 8080 (`DEMO_PORT` overrides it) while they run. Arguments to
-`just demo-e2e` go to `playwright test`; its report lands in `build/playwright`.
+Start the demo as described above before running `just demo e2e` or `just demo screenshots`.
+Both commands pass arguments to `playwright test` and use `PLAYWRIGHT_BASE_URL`
+(default `http://127.0.0.1:8080`). The E2E report lands in `build/playwright`.
+Screenshots are full-page PNGs grouped by viewport size in `build/screenshots`.
 
-To run the built Worker locally, run `wrangler dev` from `demo/`. To deploy it, with
-`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment:
+To run the E2E checks as CI does, start the demo in the background:
 
 ```sh
-just demo-deploy
+devenv up -d demo:serve
+devenv processes wait
+devenv shell -- just demo e2e
+devenv down
 ```
 
-CI deploys automatically ([`demo.yaml`](../.github/workflows/demo.yaml)): pushes to
-`main` roll out to production, and pull requests upload a preview version (its URLs posted
-as a PR comment). Both jobs authenticate to Cloudflare with short-lived credentials from
-the Cloudflare STS service (GitHub OIDC), so the repository holds no Cloudflare secrets;
-preview only runs for same-repo, non-Dependabot PRs.
+The readiness test connects to `/_dioxus/build_status` on `dx serve`. It waits for
+`Ready` before opening the browser page, reports `BuildError` immediately, and checks
+that the app hydrates. An HTTP 200 alone can mean the Dioxus loading page is still up.
+
+From `demo/`, run `npm exec -- cf dev` to serve the Worker locally. With Cloudflare
+authentication configured, deploy the output of `just build` or build a named preview:
+
+```sh
+npm exec -- cf deploy --prebuilt
+
+just prepare-cloudflare
+npm exec -- cf previews deploy --preview-name my-preview
+```
+
+[CI](../.github/workflows/ci.yaml) runs the native tests, component checks and Playwright
+suite on PRs and pushes to `main`.
+For same-repo PRs opened by a person, [`cf-preview`](../.github/actions/cf-preview/action.yaml)
+builds and deploys `pr-<number>` in one `cf previews deploy` invocation and updates the PR comment.
+
+[Deploy](../.github/workflows/deploy.yaml) runs only on pushes to `main` and publishes
+the [prebuilt demo](../.github/workflows/build-demo.yaml) with
+[`cf-deploy`](../.github/actions/cf-deploy/action.yaml). Both workflows authenticate with
+Cloudflare STS (GitHub OIDC) and publish links in the job summary and GitHub environment.
 
 ## daisyUI components
 
@@ -100,17 +125,17 @@ registry. `dx components add` copies component source into the project rather th
 crate, so the files are checked in and compiled as part of the demo. They are generated: change
 them upstream, not here.
 
-Because the copies drift silently as the registry moves, `just demo-components` reinstalls every
+Because the copies drift silently as the registry moves, `just demo components` reinstalls every
 component already under `src/components/daisyui` from the registry at the revision
 `daisyui_components_rev` in the `justfile` pins. To pull the copies forward, bump that revision
 and run it:
 
 ```sh
-just demo-components                 # reinstall at the pinned revision
-just demo-components <rev>           # or try another revision without bumping the pin
+just demo components                 # reinstall at the pinned revision
+just demo components <rev>           # or try another revision without bumping the pin
 ```
 
-`just demo-components-check` runs in CI and fails when what is committed is not what the
+`just demo components-check` runs in CI and fails when what is committed is not what the
 registry produces at the pinned revision.
 
 To add a component the demo does not vendor yet, run `dx` directly once; the recipe picks it up

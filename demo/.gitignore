@@ -1,4 +1,4 @@
-/.env
+/.cloudflare/
 /.wrangler/
 /build/
 /dist/

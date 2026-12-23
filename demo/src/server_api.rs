@@ -7,8 +7,8 @@
 //! - **native fullstack** (`fullstack-web` client / `server`): the call routes
 //!   through the Dioxus `#[server]` function [`check_signup`], which runs the
 //!   body on the Axum server.
-//! - **Cloudflare-SPA** (`web` without `fullstack-web`): the call `fetch`es the
-//!   Worker's plain `/api/check_signup` route (see [`crate::worker`]).
+//! - **Cloudflare-SPA** (neither `fullstack-web` nor `server`): the call `fetch`es the
+//!   Worker's plain `/api/check_signup` route (see `worker/src/lib.rs`).
 //!
 //! Both paths share [`crate::signup::evaluate_signup`], so the rule is defined
 //! once.
@@ -47,7 +47,7 @@ pub async fn check_signup_call(
 
 /// Cloudflare-SPA counterpart: POST the email to the Worker's `/api/check_signup`
 /// route and decode the same `ServerSubmitOutcome` payload.
-#[cfg(all(feature = "web", not(feature = "fullstack-web")))]
+#[cfg(not(any(feature = "server", feature = "fullstack-web")))]
 pub async fn check_signup_call(
     email: String,
 ) -> Result<ServerSubmitOutcome<SignupRejection>, String> {

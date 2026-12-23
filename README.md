@@ -209,12 +209,15 @@ The `devenv` shell supplies the toolchain. CI runs the [`just`](https://just.sys
 recipes in the `justfile` inside it, against the locked dependency set; `just ci` runs the
 same checks locally:
 
-- `just fmt`, `just clippy`, `just test`, `just package` (`cargo publish --dry-run`) and
-  `just doc` for this workspace (the `CI` workflow)
-- `just demo-test`, `just demo-build`, `just demo-build-fullstack`, `just demo-e2e` and
-  `just demo-components-check` for the `demo/` workspace (the `Demo` workflow)
+- `just fmt`, `just clippy`, `just test`, `just package` (`cargo publish --dry-run`),
+  `just doc`, `just audit` and `just deny` for this workspace
+- `just demo test`, `just demo build`, `just demo e2e` and
+  `just demo components-check` for the `demo/` workspace
 
-Pushes to `main` also deploy the demo, and pull requests from this repository get a preview.
+[CI](.github/workflows/ci.yaml) runs the tests on pull requests and pushes to `main`.
+Same-repository pull requests also get a demo preview unless opened by a bot.
+The [Deploy](.github/workflows/deploy.yaml)
+workflow publishes the demo on pushes to `main`.
 
 Releases are cut from `main` by dispatching the `Release` workflow, with an exact version
 or a patch, minor, or major bump: it bumps the shared workspace version with

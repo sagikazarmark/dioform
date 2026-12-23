@@ -5,6 +5,7 @@ use dioxus::prelude::*;
 use crate::components::{DemoFooter, DemoHeader, Sidebar, SidebarNavLink, SidebarNavSection};
 use crate::pages::*;
 
+const TITLE: str = "dioform demo";
 const STYLE: Asset = asset!("/assets/style.css");
 
 /// Every page hangs off the one `Layout`, so the header, sidebar, and footer
@@ -81,6 +82,7 @@ pub enum Route {
 #[component]
 pub fn App() -> Element {
     rsx! {
+        document::Title { TITLE }
         document::Stylesheet { href: STYLE }
         Router::<Route> {}
     }

@@ -1,7 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:8080";
-
 export default defineConfig({
   testDir: "./e2e",
   outputDir: "./build/playwright/test-results",
@@ -18,7 +16,7 @@ export default defineConfig({
   ],
   use: {
     ...devices["Desktop Chrome"],
-    baseURL,
+    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:8080",
     channel: "chromium",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

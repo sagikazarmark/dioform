@@ -4,8 +4,10 @@
 //! Worker for `/api/*` (see `wrangler.toml`'s `run_worker_first`). The one route
 //! reimplements the "Server validation" backend in plain Axum, since standard
 //! Dioxus fullstack (server functions) does not compile for Workers. It shares
-//! [`crate::signup::evaluate_signup`] with the native server function, so the
-//! two backends can never drift.
+//! [`signup::evaluate_signup`] with the native server function, so the two
+//! backends can never drift.
+
+#![allow(clippy::unused_async)]
 
 use axum::response::IntoResponse;
 use axum::routing::post;
@@ -14,7 +16,11 @@ use serde::Serialize;
 use tower_service::Service;
 use worker::{Context, Env, HttpRequest, Result, event};
 
-use crate::signup::{SignupRejection, SignupRequest, evaluate_signup};
+use signup::{SignupRejection, SignupRequest, evaluate_signup};
+
+// The rule belongs to the app; including the file avoids a crate for it.
+#[path = "../../src/signup.rs"]
+mod signup;
 
 /// Wire mirror of `dioform_fullstack::ServerSubmitOutcome<SignupRejection>`:
 /// it serializes to the identical JSON the native `#[server]` function returns,
