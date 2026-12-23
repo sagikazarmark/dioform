@@ -18,12 +18,12 @@ web = ["dioxus/web"]
 # Native fullstack client: calls Dioxus server functions directly (used by
 # `dx serve`, not by the Worker).
 fullstack-web = ["dioxus/fullstack", "web"]
-# Native fullstack server (SSR + server functions). `launch` drives both halves
-# (there are no custom Axum routes on the native server; those live only in the
-# Worker), so `main.rs` stays a one-liner.
-server = ["dioform-fullstack/server", "dioxus/fullstack", "dioxus/server"]
+# Native fullstack server (SSR, server functions and the browser POST endpoint).
+server = ["dep:axum", "dioform-fullstack/server", "dioxus/fullstack", "dioxus/server"]
 
 [dependencies]
+axum = { version = "0.8", default-features = false, features = ["form"], optional = true }
+
 # The library being demonstrated.
 dioform = { path = "../crates/dioform", features = ["dioxus-field"] }
 dioform-fullstack = { path = "../crates/dioform-fullstack" }

@@ -17,8 +17,10 @@
   Controls track their own logical focus scopes instead of sharing a `focus-scope.js` helper.
   Dioform handles Focus Exit separately from Commit
   ([ADR-0050](../adr/0050-map-field-convention-focus-exit-without-validation.md)).
-  See the [registry gallery](../../demo/src/examples/dioxus_field_registry.rs) and
-  [complete form with managed submission](../../demo/src/examples/happy_path.rs).
+  See the [registry gallery](../../demo/src/examples/dioxus_field_registry.rs),
+  [complete form with managed submission](../../demo/src/examples/happy_path.rs), and
+  [progressive submission with a browser POST receipt](../../demo/src/examples/browser_submission.rs)
+  ([#150](https://github.com/sagikazarmark/dioform/issues/150)).
 - **Phase 5:** The stock `dioxus-primitives` demo was
   [dropped by decision](https://github.com/sagikazarmark/dioform/issues/91#issuecomment-5395849480).
   [#92](https://github.com/sagikazarmark/dioform/issues/92#issuecomment-5402627942) records extraction
@@ -29,8 +31,6 @@
 - [Registry #69](https://github.com/sagikazarmark/dioxus-daisyui-components/issues/69):
   compound `Select` and `Slider` update bindings but do not submit native form values.
   `NativeSelect` already participates in browser submission.
-- [Dioform #150](https://github.com/sagikazarmark/dioform/issues/150): demonstrate progressive
-  submission end to end using existing registry controls such as `RadioGroup`.
 
 The original plan (rev 4, 2026-08-27) follows for historical context. Its version references,
 ecosystem findings, and proposed work reflect the time of writing.

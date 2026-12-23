@@ -16,9 +16,9 @@ The Cloudflare Worker that serves the `web` build is a separate crate in [`worke
 static assets plus the `/api/*` routes.
 
 Cloudflare Workers can't run Dioxus fullstack (server functions pull in Tokio networking paths
-that don't compile for Workers), so the Worker reimplements the one server-backed example as a
-plain Axum route. `src/signup.rs` keeps the actual rule in one place: the Worker
-includes that file by path.
+that don't compile for Workers), so the Worker serves the signup validation rule as a plain
+Axum route. It includes `src/signup.rs` and `src/browser_post.rs` by path to share the
+validation rule and browser POST handler with the native server.
 
 ## What it covers
 
@@ -38,7 +38,8 @@ field groups, dirty/touched/blurred/pristine meta with reset/reset_field/reiniti
 **Submission**: submit intents (save draft vs publish), managed/browser/progressive submission,
 and structured submit errors with stale-error clearing.
 
-**Server**: fullstack server-function validation via `dioform-fullstack`.
+**Server**: fullstack server-function validation via `dioform-fullstack` and a shared
+Axum endpoint for browser POST receipts.
 
 **Realistic forms**: signup, checkout (conditional shipping), invoice (repeatable line items),
 and a nested project planner, combining several features per page.
@@ -68,6 +69,20 @@ in its own terminal.
 `--features fullstack-web` is required: the plain `web` feature is the Cloudflare-SPA client
 (its backend calls target the Worker), while `fullstack-web` calls the local server functions.
 `assets/style.css` is generated from `style.css` (Tailwind + daisyUI) and is git-ignored.
+
+### Try progressive submission
+
+Open `/submit/browser` on the running demo. Enter `Al` and click **Send browser POST**.
+Dioform's submit validator blocks the request. Change the name to `Ada Lovelace`, select
+**Remote**, and submit again. The browser targets the receipt frame, which displays the
+server's decoded `displayName` and `attendanceMode` pairs. Both names come from Field
+metadata. The [endpoint](src/browser_post.rs) echoes the submitted fields without saving them.
+
+The native fullstack server and Cloudflare Worker both serve `POST /api/browser-post`.
+Static files alone cannot serve the receipt. Preflight and the interactive radio group
+require JavaScript; the Worker serves a client-rendered SPA. To run the Chromium check
+against the local fullstack server, run `just demo e2e browser-submission.spec.ts` from
+the repository root (set `PLAYWRIGHT_BASE_URL` if the port differs from 8080).
 
 ## Build, test and deploy
 

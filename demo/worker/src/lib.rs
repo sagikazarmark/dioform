@@ -1,8 +1,8 @@
 //! Cloudflare Worker backend for the demo's Cloudflare-SPA deployment.
 //!
 //! Cloudflare serves the static Dioxus bundle directly and only invokes this
-//! Worker for `/api/*` (see `wrangler.toml`'s `run_worker_first`). The one route
-//! reimplements the "Server validation" backend in plain Axum, since standard
+//! Worker for `/api/*`. It shares the browser POST handler with the native server
+//! and reimplements the "Server validation" backend in plain Axum, since standard
 //! Dioxus fullstack (server functions) does not compile for Workers. It shares
 //! [`signup::evaluate_signup`] with the native server function, so the two
 //! backends can never drift.
@@ -18,7 +18,9 @@ use worker::{Context, Env, HttpRequest, Result, event};
 
 use signup::{SignupRejection, SignupRequest, evaluate_signup};
 
-// The rule belongs to the app; including the file avoids a crate for it.
+// Include the app's shared backend code without depending on Dioxus fullstack.
+#[path = "../../src/browser_post.rs"]
+mod browser_post;
 #[path = "../../src/signup.rs"]
 mod signup;
 
@@ -48,7 +50,9 @@ async fn fetch(
 }
 
 fn router() -> Router {
-    Router::new().route("/api/check_signup", post(check_signup))
+    Router::new()
+        .route("/api/check_signup", post(check_signup))
+        .route("/api/browser-post", post(browser_post::receipt))
 }
 
 /// `/api/check_signup`: the SPA counterpart of the native server function.

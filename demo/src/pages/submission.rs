@@ -50,9 +50,9 @@ pub fn BrowserSubmission() -> Element {
         ExampleSection {
             title: "managed_submit · browser_submit · progressive_submit",
             intro: rsx! {
-                "The live form uses managed submission (safe, no navigation) and shows the native-fallback attributes. The "
+                "Submit a short name to see "
                 InlineCode { "progressive_submit" }
-                " mode, shown in the source, runs a preflight and only blocks the browser POST when a blocker exists."
+                " block the request. Then enter at least three characters and choose an attendance option. The server shows exactly what the browser sent. Compare that with managed submission below."
             },
             demo: rsx! { BrowserSubmissionExample {} },
             code: rsx! {
