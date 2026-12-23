@@ -1,0 +1,57 @@
+set lazy
+set default-list
+set ignore-comments
+
+[private]
+install:
+    npm ci --ignore-scripts
+
+# Build the assets (Tailwind CSS and daisyUI).
+build-assets: install css
+
+[private]
+css:
+    npm exec -- tailwindcss -i style.css -o assets/style.css --minify
+
+# Watch the compiled assets for changes.
+watch-assets:
+    npm exec -- tailwindcss -i style.css -o assets/style.css --watch=always
+
+# Serve the native fullstack demo for development.
+[positional-arguments]
+serve *args:
+    dx serve --fullstack --interactive false --open false "$@" \
+        @client --platform web --no-default-features --features fullstack-web \
+        @server --platform server --no-default-features --features server
+
+# Install the Cloudflare CLI and prepare for its custom build.
+prepare-cloudflare: install
+    # Wrangler checks the assets directory before invoking its custom build.
+    mkdir -p dist/public
+
+# Package the Worker and SPA in .cloudflare/output/v1.
+build: prepare-cloudflare
+    npm exec -- cf build
+
+# Wrangler calls this from cf build and cf previews deploy.
+bundle: clean css
+    dx bundle --release --platform web --fullstack false --debug-symbols false --out-dir dist
+    worker-build --release --out-dir ../dist/worker worker
+
+[private]
+clean:
+    rm -rf dist
+
+# Run the demo's native tests (the examples' server-rendered markup).
+test: build-assets
+    cargo test --locked --features server
+
+# Run the end-to-end tests.
+[positional-arguments]
+e2e *args:
+    npm exec -- playwright test "$@"
+
+# Capture every demo page at mobile, tablet and desktop sizes into build/screenshots.
+[positional-arguments]
+screenshots *args:
+    npm exec -- playwright test --config playwright.screenshots.config.ts "$@"

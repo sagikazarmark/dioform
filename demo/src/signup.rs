@@ -1,10 +1,10 @@
-//! Pure signup-availability logic, shared by every build target.
+//! Pure signup-availability logic, shared by the app and the Worker.
 //!
-//! This module deliberately depends on nothing but `serde` so it compiles for
-//! the page-rendering builds (`web`/`server`) *and* the Cloudflare Worker
-//! (`worker`). The native server function ([`crate::server_api`]) and the Worker
-//! route ([`crate::worker`]) both delegate here, so the "is this email taken?"
-//! rule lives in exactly one place regardless of where it runs.
+//! The Cloudflare Worker (`worker/src/lib.rs`) includes this file by path, so it
+//! deliberately depends on nothing but `serde` and refers to no other module.
+//! The native server function (`server_api.rs`) and the Worker route both
+//! delegate here, so the "is this email taken?" rule lives in exactly one place
+//! regardless of where it runs.
 
 use serde::{Deserialize, Serialize};
 

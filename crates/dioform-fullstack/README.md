@@ -18,8 +18,8 @@ Dioxus Fullstack.
 
 ```toml
 [dependencies]
-dioform = "0.1.1"
-dioform-fullstack = "0.1.1"
+dioform = "0.11"
+dioform-fullstack = "0.11"
 ```
 
 ## Feature Flags

@@ -112,7 +112,7 @@ supplied accessors describe that identity truthfully.
 
 ```toml
 [dependencies]
-dioform-validator = "0.1.1"
+dioform-validator = "0.11"
 validator = { version = "0.20", features = ["derive"] }
 ```
 
