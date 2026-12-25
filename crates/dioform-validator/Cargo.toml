@@ -17,3 +17,6 @@ dioform-core = { workspace = true }
 dioform-validation-adapter = { workspace = true }
 
 validator = { version = "0.21", default-features = false }
+
+[package.metadata.release]
+release = true

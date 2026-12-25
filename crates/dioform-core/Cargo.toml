@@ -19,3 +19,6 @@ serde = { workspace = true, optional = true }
 [dev-dependencies]
 # Workspace-only doctests must not create a publication cycle with dioform-derive.
 dioform-derive = { path = "../dioform-derive" }
+
+[package.metadata.release]
+release = true

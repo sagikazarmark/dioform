@@ -212,10 +212,17 @@ CI runs on pull requests and pushes to `main`. The [Deploy](.github/workflows/de
 workflow creates demo previews for same-repository pull requests opened by people
 and handles production deployments.
 
-Releases are cut from `main` by dispatching the `Release` workflow, with an exact version
-or a patch, minor, or major bump: it bumps the shared workspace version with
-[`cargo-release`](https://github.com/crate-ci/cargo-release), pushes the release commit,
-publishes the crates to crates.io, and creates the `v{version}` tag with its GitHub release.
+Run [Release](.github/workflows/release.yaml) on `main` with an exact version
+or a patch, minor or major bump. `verify` (default) rehearses the version
+commit and checks all seven public packages without pushing. `start` pushes
+the verified commit, records its archive checksums on an annotated `v{version}`
+tag, publishes missing crates and finally publishes the GitHub Release.
+
+After an interruption, fix access and **re-run failed jobs**. If the original
+run is unavailable and the tag exists, choose `resume`, set `bump` to
+`version` and enter the original version without `v`. This uses the tagged
+commit even if `main` has moved. Stop on a conflicting tag or checksum;
+never move a release tag or start another relative bump to recover.
 
 ## License
 

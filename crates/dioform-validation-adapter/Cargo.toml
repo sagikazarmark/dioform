@@ -11,3 +11,6 @@ categories.workspace = true
 
 [dependencies]
 dioform-core = { workspace = true }
+
+[package.metadata.release]
+release = true
