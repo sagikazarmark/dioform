@@ -3,19 +3,13 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
-      operation:
-        description: Rehearse, start a release, or resume a tagged version
-        type: choice
-        options: [verify, start, resume]
-        default: verify
-        required: true
       bump:
         description: Increment the latest stable version or use the exact version below
         type: choice
         options: [version, patch, minor, major]
         default: version
       version:
-        description: Exact version without v (required for resume)
+        description: Exact version without v (only with bump set to version)
         type: string
         required: false
 
@@ -31,43 +25,34 @@ jobs:
     name: Prepare and verify
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.pick.outputs.version || steps.validate.outputs.resume }}
+      version: ${{ steps.pick.outputs.version }}
+      tag: ${{ steps.pick.outputs.tag }}
+      prerelease: ${{ steps.pick.outputs.prerelease }}
       sha: ${{ steps.commit.outputs.sha }}
       bundle: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - name: Validate release request
-        id: validate
         shell: bash
         env:
-          OPERATION: ${{ inputs.operation }}
           BUMP: ${{ inputs.bump }}
-          VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$GITHUB_REPOSITORY" = sagikazarmark/dioform
           test "$GITHUB_REF" = refs/heads/main
-          if [[ $OPERATION == resume ]]; then
-            [[ $BUMP == version && $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
-            echo "resume=$VERSION" >> "$GITHUB_OUTPUT"
-          elif [[ $OPERATION == start ]]; then
-            if [[ $GITHUB_RUN_ATTEMPT != 1 && $BUMP != version ]]; then
-              echo "::error::Do not recalculate a bump. Resume the exact version or rerun only failed jobs."
-              exit 1
-            fi
-            # A reserved version is not yet a published release.
-            gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name | select(test("^v[0-9]"))' > "$RUNNER_TEMP/tags"
-            gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == false) | .tag_name' > "$RUNNER_TEMP/releases"
-            pending=$(comm -23 <(sort "$RUNNER_TEMP/tags") <(sort "$RUNNER_TEMP/releases"))
-            if [[ -n $pending ]]; then
-              echo "::error::Resume the unfinished release first: $pending"
-              exit 1
-            fi
-          else
-            test "$OPERATION" = verify
+          if [[ $GITHUB_RUN_ATTEMPT != 1 && $BUMP != version ]]; then
+            echo "::error::Do not recalculate a bump. Rerun only failed jobs after tagging."
+            exit 1
+          fi
+          # A reserved version is not yet a published release.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name | select(test("^v[0-9]"))' > "$RUNNER_TEMP/tags"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == false) | .tag_name' > "$RUNNER_TEMP/releases"
+          pending=$(comm -23 <(sort "$RUNNER_TEMP/tags") <(sort "$RUNNER_TEMP/releases"))
+          if [[ -n $pending ]]; then
+            echo "::error::Finish the previous release before starting another: $pending"
+            exit 1
           fi
 
       - name: Pick the version
-        if: inputs.operation != 'resume'
         id: pick
         uses: sagikazarmark/next-version@fc0401d3719a172991c36ec41f5e43419c30e90f # v0.3.0
         with:
@@ -75,16 +60,13 @@ jobs:
           version: ${{ inputs.version }}
           allow-prerelease: true
 
-      - if: inputs.operation != 'resume'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - if: inputs.operation != 'resume'
-        uses: sagikazarmark/setup-devenv@c36f9e57ca50ee1a6dad1a05a1a684e321f8096a # v0.3.0
+      - uses: sagikazarmark/setup-devenv@c36f9e57ca50ee1a6dad1a05a1a684e321f8096a # v0.3.0
 
       - name: Commit and verify the release locally
-        if: inputs.operation != 'resume'
         id: commit
         shell: devenv shell -- bash -eo pipefail {0}
         env:
@@ -109,7 +91,7 @@ jobs:
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Retain the exact verified commit for push retries
-        if: inputs.operation == 'start' && steps.commit.outputs.sha != github.sha
+        if: steps.commit.outputs.sha != github.sha
         id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -119,14 +101,11 @@ jobs:
           retention-days: 30
 
   reserve:
-    name: Reserve or recover the version
+    name: Push the release commit and tag
     needs: prepare
-    if: inputs.operation != 'verify'
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    outputs:
-      sha: ${{ steps.tag.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -142,25 +121,20 @@ jobs:
           merge-multiple: true
 
       - name: Push the commit and tag atomically or verify the existing tag
-        id: tag
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
           SHA: ${{ needs.prepare.outputs.sha }}
-          OPERATION: ${{ inputs.operation }}
         run: |
-          tag="v$VERSION"
-          if git show-ref --verify --quiet "refs/tags/$tag"; then
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
             # A previous atomic push may have succeeded even if the runner lost its response.
-            test "$(git cat-file -t "refs/tags/$tag")" = tag
-            target=$(git rev-parse "refs/tags/$tag^{commit}")
-            [[ $OPERATION == resume || $target == "$SHA" ]]
-            test "$(git tag -l "$tag" --format='%(contents:subject)')" = "Release $VERSION"
-            git merge-base --is-ancestor "$target" origin/main
-            SHA=$target
+            test "$(git cat-file -t "refs/tags/$TAG")" = tag
+            test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$SHA"
+            test "$(git tag -l "$TAG" --format='%(contents:subject)')" = "Release $VERSION"
+            git merge-base --is-ancestor "$SHA" origin/main
           else
-            test "$OPERATION" = start
             test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
             if [[ $SHA != "$GITHUB_SHA" ]]; then
               git fetch --no-tags "$RUNNER_TEMP/candidate.bundle" HEAD
@@ -170,11 +144,10 @@ jobs:
             fi
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git tag -a "$tag" "$SHA" -m "Release $VERSION"
-            git -c credential.helper='!gh auth git-credential' push --atomic origin "$SHA:refs/heads/main" "refs/tags/$tag"
+            git tag -a "$TAG" "$SHA" -m "Release $VERSION"
+            git -c credential.helper='!gh auth git-credential' push --atomic origin "$SHA:refs/heads/main" "refs/tags/$TAG"
           fi
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          echo "Release $tag at $SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "Release $TAG at $SHA" >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     name: Publish missing crates
@@ -187,7 +160,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.reserve.outputs.sha }}
+          ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
 
       - uses: sagikazarmark/setup-devenv@c36f9e57ca50ee1a6dad1a05a1a684e321f8096a # v0.3.0
@@ -227,6 +200,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: v${{ needs.prepare.outputs.version }}
-          PRERELEASE: ${{ contains(needs.prepare.outputs.version, '-') }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
         run: gh release create "$TAG" --verify-tag --generate-notes --prerelease="$PRERELEASE"

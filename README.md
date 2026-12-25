@@ -213,19 +213,13 @@ workflow creates demo previews for same-repository pull requests opened by peopl
 and handles production deployments.
 
 Run [Release](.github/workflows/release.yaml) on `main` with an exact version
-or a patch, minor or major bump. `verify` (default) rehearses the version
-commit and checks all seven public packages without pushing. `start` pushes
-the verified commit and annotated `v{version}` tag atomically, publishes
-missing crates and finally creates the GitHub Release. An existing, non-yanked
-crate with the same name and version counts as published.
+or a patch, minor or major bump. The workflow verifies all seven public
+packages, pushes the version commit and annotated `v{version}` tag atomically,
+publishes missing crates and creates the GitHub Release.
 
-After an interruption, fix access and **re-run failed jobs**. If the final
-`gh release create` result is uncertain, check GitHub Releases first. If the
-release is already published for the correct tag, no retry is needed.
-If the original run is unavailable and the tag exists, choose `resume`.
-Set `bump` to `version` and enter the original version without `v`.
-This uses the tagged commit even if `main` has moved. Stop on a conflicting
-tag or yanked version; never move a release tag or start another bump to recover.
+If publication is interrupted, use **Re-run failed jobs** on the original
+run. Already published, non-yanked crate versions are skipped. If the final
+`gh release create` result is uncertain, check GitHub Releases before retrying.
 
 ## License
 
