@@ -70,7 +70,7 @@ jobs:
       - name: Recover the tagged commit and checksums
         if: inputs.operation == 'resume'
         id: recover
-        uses: sagikazarmark/actions/git-tag@957107ad5529f7e04a009a73f542411d03a92e1b
+        uses: sagikazarmark/actions/git-tag@32d4905b990ad029bf648e395d6762124360e430
         with:
           tag: v${{ steps.validate.outputs.resume }}
           message: Release ${{ steps.validate.outputs.resume }}
@@ -117,7 +117,7 @@ jobs:
       - name: Build and verify the release archives
         if: inputs.operation != 'resume'
         id: verify
-        uses: sagikazarmark/actions/cargo-publish@957107ad5529f7e04a009a73f542411d03a92e1b
+        uses: sagikazarmark/actions/cargo-publish@32d4905b990ad029bf648e395d6762124360e430
         with:
           shell: devenv shell -- bash -e {0}
           mode: verify
@@ -183,7 +183,7 @@ jobs:
           git merge-base --is-ancestor "$SHA" "$tip"
 
       - name: Create or confirm the annotated tag
-        uses: sagikazarmark/actions/git-tag@957107ad5529f7e04a009a73f542411d03a92e1b
+        uses: sagikazarmark/actions/git-tag@32d4905b990ad029bf648e395d6762124360e430
         with:
           tag: v${{ needs.prepare.outputs.version }}
           target: ${{ needs.prepare.outputs.sha }}
@@ -209,7 +209,7 @@ jobs:
 
       - name: Check published checksums before requesting a token
         id: check
-        uses: sagikazarmark/actions/cargo-publish@957107ad5529f7e04a009a73f542411d03a92e1b
+        uses: sagikazarmark/actions/cargo-publish@32d4905b990ad029bf648e395d6762124360e430
         with:
           shell: devenv shell -- bash -e {0}
           mode: check
@@ -224,7 +224,7 @@ jobs:
 
       - name: Publish and confirm checksums
         if: steps.check.outputs.pending != '[]'
-        uses: sagikazarmark/actions/cargo-publish@957107ad5529f7e04a009a73f542411d03a92e1b
+        uses: sagikazarmark/actions/cargo-publish@32d4905b990ad029bf648e395d6762124360e430
         with:
           shell: devenv shell -- bash -e {0}
           mode: publish
@@ -240,8 +240,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: sagikazarmark/actions/github-release@957107ad5529f7e04a009a73f542411d03a92e1b
-        with:
-          tag: v${{ needs.prepare.outputs.version }}
-          target: ${{ needs.prepare.outputs.sha }}
-          prerelease: ${{ contains(needs.prepare.outputs.version, '-') }}
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.prepare.outputs.version }}
+          PRERELEASE: ${{ contains(needs.prepare.outputs.version, '-') }}
+        run: gh release create "$TAG" --verify-tag --generate-notes --prerelease="$PRERELEASE"
