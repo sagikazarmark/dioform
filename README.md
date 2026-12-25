@@ -215,8 +215,9 @@ and handles production deployments.
 Run [Release](.github/workflows/release.yaml) on `main` with an exact version
 or a patch, minor or major bump. `verify` (default) rehearses the version
 commit and checks all seven public packages without pushing. `start` pushes
-the verified commit, records its archive checksums on an annotated `v{version}`
-tag, publishes missing crates and finally publishes the GitHub Release.
+the verified commit and annotated `v{version}` tag atomically, publishes
+missing crates and finally creates the GitHub Release. An existing, non-yanked
+crate with the same name and version counts as published.
 
 After an interruption, fix access and **re-run failed jobs**. If the final
 `gh release create` result is uncertain, check GitHub Releases first. If the
@@ -224,7 +225,7 @@ release is already published for the correct tag, no retry is needed.
 If the original run is unavailable and the tag exists, choose `resume`.
 Set `bump` to `version` and enter the original version without `v`.
 This uses the tagged commit even if `main` has moved. Stop on a conflicting
-tag or checksum; never move a release tag or start another bump to recover.
+tag or yanked version; never move a release tag or start another bump to recover.
 
 ## License
 

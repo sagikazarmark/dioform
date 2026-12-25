@@ -32,8 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.pick.outputs.version || steps.validate.outputs.resume }}
-      sha: ${{ steps.commit.outputs.sha || steps.recover.outputs.sha }}
-      record: ${{ steps.verify.outputs.record || steps.recover.outputs.record }}
+      sha: ${{ steps.commit.outputs.sha }}
       bundle: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - name: Validate release request
@@ -67,15 +66,6 @@ jobs:
             test "$OPERATION" = verify
           fi
 
-      - name: Recover the tagged commit and checksums
-        if: inputs.operation == 'resume'
-        id: recover
-        uses: sagikazarmark/actions/git-tag@32d4905b990ad029bf648e395d6762124360e430
-        with:
-          tag: v${{ steps.validate.outputs.resume }}
-          message: Release ${{ steps.validate.outputs.resume }}
-          lookup: true
-
       - name: Pick the version
         if: inputs.operation != 'resume'
         id: pick
@@ -93,7 +83,7 @@ jobs:
       - if: inputs.operation != 'resume'
         uses: sagikazarmark/setup-devenv@c36f9e57ca50ee1a6dad1a05a1a684e321f8096a # v0.3.0
 
-      - name: Create the candidate locally
+      - name: Commit and verify the release locally
         if: inputs.operation != 'resume'
         id: commit
         shell: devenv shell -- bash -eo pipefail {0}
@@ -112,17 +102,11 @@ jobs:
             git commit -m "chore: release v$VERSION" -- Cargo.toml Cargo.lock demo/Cargo.lock
             git bundle create "$RUNNER_TEMP/candidate.bundle" HEAD "^$GITHUB_SHA"
           fi
+          test -z "$(git status --porcelain)"
+          cargo metadata --locked --format-version 1 --no-deps | jq -e --arg v "$VERSION" \
+            '[.packages[] | select(.publish != [])] | length > 0 and all(.version == $v)'
+          cargo publish --dry-run --workspace --locked
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Build and verify the release archives
-        if: inputs.operation != 'resume'
-        id: verify
-        uses: sagikazarmark/actions/cargo-publish@32d4905b990ad029bf648e395d6762124360e430
-        with:
-          shell: devenv shell -- bash -e {0}
-          mode: verify
-          workspace: true
-          version: ${{ steps.pick.outputs.version }}
 
       - name: Retain the exact verified commit for push retries
         if: inputs.operation == 'start' && steps.commit.outputs.sha != github.sha
@@ -134,23 +118,19 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Report release identity
-        env:
-          RECORD: ${{ steps.verify.outputs.record || steps.recover.outputs.record }}
-        run: |
-          test -n "$RECORD"
-          printf 'Release record:\n\n    %s\n' "$RECORD" >> "$GITHUB_STEP_SUMMARY"
-
   reserve:
-    name: Push the verified commit and reserve the tag
+    name: Reserve or recover the version
     needs: prepare
     if: inputs.operation != 'verify'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      sha: ${{ steps.tag.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           persist-credentials: false
           fetch-depth: 0
 
@@ -161,35 +141,40 @@ jobs:
           path: ${{ runner.temp }}
           merge-multiple: true
 
-      - name: Confirm main contains the candidate or fast-forward it once
+      - name: Push the commit and tag atomically or verify the existing tag
+        id: tag
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           SHA: ${{ needs.prepare.outputs.sha }}
           OPERATION: ${{ inputs.operation }}
         run: |
-          git -c credential.helper='!gh auth git-credential' fetch origin refs/heads/main
-          tip=$(git rev-parse FETCH_HEAD)
-          if [[ $OPERATION == start && $SHA != "$GITHUB_SHA" ]]; then
-            git fetch --no-tags "$RUNNER_TEMP/candidate.bundle" HEAD
-            test "$(git rev-parse FETCH_HEAD)" = "$SHA"
-            test "$(git show -s --format=%P "$SHA")" = "$GITHUB_SHA"
-            git diff --exit-code "$GITHUB_SHA" "$SHA" -- . ':!Cargo.toml' ':!Cargo.lock' ':!demo/Cargo.lock'
-            if [[ $tip == "$GITHUB_SHA" ]]; then
-              git -c credential.helper='!gh auth git-credential' push origin "$SHA:refs/heads/main"
-              tip=$SHA
+          tag="v$VERSION"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            # A previous atomic push may have succeeded even if the runner lost its response.
+            test "$(git cat-file -t "refs/tags/$tag")" = tag
+            target=$(git rev-parse "refs/tags/$tag^{commit}")
+            [[ $OPERATION == resume || $target == "$SHA" ]]
+            test "$(git tag -l "$tag" --format='%(contents:subject)')" = "Release $VERSION"
+            git merge-base --is-ancestor "$target" origin/main
+            SHA=$target
+          else
+            test "$OPERATION" = start
+            test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+            if [[ $SHA != "$GITHUB_SHA" ]]; then
+              git fetch --no-tags "$RUNNER_TEMP/candidate.bundle" HEAD
+              test "$(git rev-parse FETCH_HEAD)" = "$SHA"
+              test "$(git show -s --format=%P "$SHA")" = "$GITHUB_SHA"
+              git diff --exit-code "$GITHUB_SHA" "$SHA" -- . ':!Cargo.toml' ':!Cargo.lock' ':!demo/Cargo.lock'
             fi
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git tag -a "$tag" "$SHA" -m "Release $VERSION"
+            git -c credential.helper='!gh auth git-credential' push --atomic origin "$SHA:refs/heads/main" "refs/tags/$tag"
           fi
-          git merge-base --is-ancestor "$SHA" "$tip"
-
-      - name: Create or confirm the annotated tag
-        uses: sagikazarmark/actions/git-tag@32d4905b990ad029bf648e395d6762124360e430
-        with:
-          tag: v${{ needs.prepare.outputs.version }}
-          target: ${{ needs.prepare.outputs.sha }}
-          message: Release ${{ needs.prepare.outputs.version }}
-          record: ${{ needs.prepare.outputs.record }}
-          lookup: ${{ inputs.operation == 'resume' }}
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "Release $tag at $SHA" >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     name: Publish missing crates
@@ -202,35 +187,33 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.prepare.outputs.sha }}
+          ref: ${{ needs.reserve.outputs.sha }}
           persist-credentials: false
 
       - uses: sagikazarmark/setup-devenv@c36f9e57ca50ee1a6dad1a05a1a684e321f8096a # v0.3.0
 
-      - name: Check published checksums before requesting a token
+      - name: Check which crates still need publishing
         id: check
-        uses: sagikazarmark/actions/cargo-publish@32d4905b990ad029bf648e395d6762124360e430
+        uses: sagikazarmark/actions/cargo-publish@31aa36ef525a78ce3a4cc9501b691bed390080f7
         with:
           shell: devenv shell -- bash -e {0}
           mode: check
           workspace: true
           version: ${{ needs.prepare.outputs.version }}
-          record: ${{ needs.prepare.outputs.record }}
 
       - name: Authenticate to crates.io
         if: steps.check.outputs.pending != '[]'
         id: auth
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
 
-      - name: Publish and confirm checksums
+      - name: Publish missing versions
         if: steps.check.outputs.pending != '[]'
-        uses: sagikazarmark/actions/cargo-publish@32d4905b990ad029bf648e395d6762124360e430
+        uses: sagikazarmark/actions/cargo-publish@31aa36ef525a78ce3a4cc9501b691bed390080f7
         with:
           shell: devenv shell -- bash -e {0}
           mode: publish
           workspace: true
           version: ${{ needs.prepare.outputs.version }}
-          record: ${{ needs.prepare.outputs.record }}
           token: ${{ steps.auth.outputs.token }}
 
   release:
