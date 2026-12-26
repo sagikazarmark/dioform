@@ -1,9 +1,23 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const production = process.env.DEMO_PRODUCTION === "1";
+const port = process.env.PLAYWRIGHT_PORT ?? "18191";
+const baseURL = production
+  ? `http://127.0.0.1:${port}`
+  : process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:8080";
+
 export default defineConfig({
+  globalSetup: production ? undefined : "./e2e/readiness.ts",
+  webServer: production
+    ? {
+        command: `wrangler dev --experimental-new-config --local --ip 127.0.0.1 --port ${port} --show-interactive-dev-session=false`,
+        url: baseURL,
+      }
+    : undefined,
   testDir: "./e2e",
   outputDir: "./build/playwright/test-results",
   fullyParallel: false,
+  forbidOnly: !!process.env.CI,
   retries: 0,
   workers: 1,
   timeout: 30_000,
@@ -16,7 +30,7 @@ export default defineConfig({
   ],
   use: {
     ...devices["Desktop Chrome"],
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:8080",
+    baseURL,
     channel: "chromium",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
@@ -29,7 +43,7 @@ export default defineConfig({
       timeout: 600_000,
     },
     {
-      name: "fullstack",
+      name: production ? "worker" : "fullstack",
       testMatch: /.*\.spec\.ts/,
       dependencies: ["readiness"],
     },

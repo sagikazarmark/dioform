@@ -41,6 +41,10 @@ hydration. HTTP 200 alone can mean the loading page is still up. Find reports
 in `demo/build/playwright` and screenshots in `demo/build/screenshots`.
 Omit `--project desktop` to capture all viewports.
 
+CI checks both backends. Run `just demo build` then `just demo e2e-production`
+to serve the release SPA and Worker in local Wrangler. `just demo e2e-fullstack`
+starts the native server if needed and runs the same tests against it.
+
 ## Vendored controls
 
 Make changes to [daisyUI controls](../demo/src/components/daisyui/) in the
