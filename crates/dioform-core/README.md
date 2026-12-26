@@ -2,6 +2,7 @@
 
 [![crates.io](https://img.shields.io/crates/v/dioform-core?style=flat-square)](https://crates.io/crates/dioform-core)
 [![docs.rs](https://img.shields.io/docsrs/dioform-core?style=flat-square)](https://docs.rs/dioform-core)
+[![Rust version](https://img.shields.io/crates/msrv/dioform-core?style=flat-square)](https://crates.io/crates/dioform-core)
 
 **Renderer-agnostic typed form state core for [Dioform](https://github.com/sagikazarmark/dioform).**
 
@@ -18,12 +19,12 @@ Most applications should depend on the [`dioform`](https://crates.io/crates/diof
 facade instead of using this crate directly. Use `dioform-core` when building
 a renderer other than Dioxus, a validation adapter, or server-side validation.
 
-## Install
+## Quick start
 
-```toml
-[dependencies]
-dioform-core = "0.11"
-dioform-derive = "0.11"
+For a server or another renderer, add the core and derive crates:
+
+```bash
+cargo add dioform-core dioform-derive
 ```
 
 `dioform-core` exports the `Form` trait; `dioform-derive` supplies the derive macro.
@@ -34,12 +35,12 @@ macro generates paths through `::dioform` by default, so core-only models need
 of rendered field names. A shared model derived against core can also be used by
 the Dioxus facade in a client application.
 
-## Validating on the Server with `dioform-core`
+### Validating on the server with `dioform-core`
 
 For a one-shot synchronous check, construct a fresh `FormCore`, register validators,
 and explicitly run `validate_all(ValidationTrigger::Submit)`. Construction and
 registration alone do not run validation. This example returns application-owned
-diagnostics ready for a template or response payload:
+diagnostics ready for a template or response payload. Try it in a Rust test:
 
 ```rust
 use dioform_core::{Form, FormCore, ValidationTrigger};
@@ -101,7 +102,15 @@ assert_eq!(
 assert!(validate_link(CreateLinkForm { title: "Project invite".into() }).is_empty());
 ```
 
-### Choosing the Validation Entry Point
+The blank title produces one diagnostic for `link-title`; the second title passes.
+
+## Feature flags
+
+| Feature | Default | Description |
+|---|:---:|---|
+| `serde` | | Serialize and deserialize [form-state snapshots](https://github.com/sagikazarmark/dioform/blob/main/docs/form-state-serialization.md) |
+
+## Choosing the validation entry point
 
 - `validate_all(ValidationTrigger::Submit)` runs synchronous field and form
   validators registered for that trigger. On a fresh core it does not establish a
@@ -121,7 +130,7 @@ only synchronous validators. Async validation requires a runtime adapter to star
 and complete the core's work tokens; an empty error list alone does not prove that
 pending or unexecuted async checks passed.
 
-### Reading and Rendering Errors
+## Reading and rendering errors
 
 `validation_errors()` returns borrowed error views regardless of **Error Visibility**.
 Use it for server responses instead of `visible_validation_errors()`, whose UI
@@ -135,7 +144,7 @@ that path's `field_name()` for rendered output. In this example the identity is
 as an HTML name. Extend this explicit mapping for additional fields and preserve
 unrecognized targets in a form summary rather than dropping their errors.
 
-### Async Server Handlers
+## Async server handlers
 
 `FormCore` holds `Rc`-backed behavior and is **not `Send`**. Keeping it live across
 an `.await` makes that future non-`Send`, which is incompatible with server APIs
@@ -148,16 +157,12 @@ boundary; custom diagnostic types must also satisfy the server's bounds.
 For external validation libraries, see the complete core-only
 [validation adapter example](https://github.com/sagikazarmark/dioform/blob/main/docs/validation-adapters.md#string-convenience).
 
-## Feature Flags
-
-- `serde`: enables serialization support for form-state snapshots.
-
 ## License
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](../../LICENSE-APACHE) or <http://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](../../LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.
 

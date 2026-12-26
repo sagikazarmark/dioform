@@ -1,3 +1,5 @@
+#![warn(missing_docs)]
+
 //! Renderer-agnostic `validator` validation adapter for Dioform Core.
 
 pub use dioform_core::CollectionValidationTargetRuleError;

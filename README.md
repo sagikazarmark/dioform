@@ -1,235 +1,175 @@
 # dioform
 
-[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/sagikazarmark/dioform/ci.yaml?style=flat-square)](https://github.com/sagikazarmark/dioform/actions/workflows/ci.yaml)
+[![CI](https://img.shields.io/github/actions/workflow/status/sagikazarmark/dioform/ci.yaml?style=flat-square&label=CI)](https://github.com/sagikazarmark/dioform/actions/workflows/ci.yaml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/sagikazarmark/dioform/badge?style=flat-square)](https://securityscorecards.dev/viewer/?uri=github.com/sagikazarmark/dioform)
 [![crates.io](https://img.shields.io/crates/v/dioform?style=flat-square)](https://crates.io/crates/dioform)
 [![docs.rs](https://img.shields.io/docsrs/dioform?style=flat-square)](https://docs.rs/dioform)
+[![Rust version](https://img.shields.io/crates/msrv/dioform?style=flat-square)](https://crates.io/crates/dioform)
 
-**Headless typed form state and Dioxus bindings for Rust form models.**
+**Build typed forms in Rust and bind them to your own Dioxus controls.**
 
-Dioform is a Rust-first **Headless Form Library**. It is not a dynamic schema
-form builder, styled component kit, or clone of every JavaScript form-library
-feature. The primary API is a compile-time **Form Model** with typed
-`FieldPath<Model, Value>` values; rendered field names exist for HTML
-interoperability, not as the main addressing mechanism.
+Define your draft as a Rust struct. Dioform tracks edits, validation errors and
+submission while you choose the markup and styling. Typed field paths let the
+compiler check which values your controls read and write, even when the HTML
+names differ from the Rust fields.
+
+[Live demo](https://dioform-demo.dioxus.cc/) · [Examples](demo/README.md) · [Documentation](docs/README.md) · [API reference](https://docs.rs/dioform)
 
 ## Features
 
-- **Typed field paths**: a compile-time form model with `FieldPath<Model, Value>` addressing, derived by `#[derive(Form)]`.
-- **Headless Dioxus bindings**: explicit `FormHandle` APIs, input bindings, parse blockers, and managed submission, with no styled components.
-- **Renderer-agnostic core**: form draft, validation, submission, reset, and reinitialization semantics live in `dioform-core`, independent of Dioxus.
-- **Validation modes and triggers**: Commit/change/submit modes, async and debounced validators, stale-result handling, and observer diagnostics.
-- **Form-owned collections**: repeatable items with library-owned, opaque item identity.
-- **Reusable field groups**: `#[derive(FieldGroup)]` typed field-group maps, mountable under nested paths or explicitly remapped.
-- **Optional field traversal**: `FieldPath::or` derives a total path through an `Option<Inner>` from a fallback supplied at the call site.
-- **Optional scalar input helpers**: `optional_text` controlled presence bindings plus `use_optional_number` and `use_optional_date` parsed helpers, where only exact empty input means absent.
-- **Optional validation adapters**: `garde` and `validator` adapters that map external diagnostics into Dioform validation errors.
+- 🦀 **Typed fields** — Derive field paths from named structs and compose them for nested models.
+- 🎛️ **Headless bindings** — Connect text, checkbox, select, radio and file inputs to your own UI.
+- 🔢 **Parsed inputs** — Keep unfinished edits visible without overwriting the last valid number or date.
+- ✅ **Validation** — Check fields or the whole form on commit, change or submit. Debounce async checks and discard stale results.
+- 🧩 **Reusable field groups** — Render the same controls for a nested address or map them to fields on a different model.
+- 🔁 **Repeatable rows** — Keep errors attached to the right item when a collection is reordered.
+- 📤 **Submission** — Handle a typed snapshot in Rust or let the browser post named controls.
+- 🖥️ **Shared models** — Run validation on a server without pulling in Dioxus.
 
-## Workspace
+## Crates
 
-- `dioform-core`: renderer-agnostic form draft, field path, validation, submission, reset, reinitialization, async validation, debounce, stale-result, and observer semantics.
-- `dioform`: Dioxus-facing `FormConfig`, hooks, explicit `FormHandle` APIs, headless bindings, parse blockers, managed submission, async validation task spawning, debounced validation timers, cleanup guards, and an explicit `advanced` module for low-level core/runtime/serialization types.
-- `dioform-derive`: `#[derive(Form)]` and `#[derive(FieldGroup)]` support for named form structs.
-- `dioform-fullstack`: Dioxus Fullstack submit adapters mapping server payloads into structured submit errors.
-- `dioform-garde`: optional renderer-agnostic `garde` validation adapter for mapping external diagnostics into Dioform validation errors.
-- `dioform-validator`: optional renderer-agnostic `validator` validation adapter that flattens nested `validator` diagnostics into Dioform validation errors.
-- `dioform-validation-adapter`: shared support crate for building validation adapters.
+| Crate | Description | Version | Documentation |
+|---|---|---|---|
+| [`dioform`](crates/dioform/) | Start here for Dioxus hooks, bindings and derives | [![crates.io](https://img.shields.io/crates/v/dioform?style=flat-square)](https://crates.io/crates/dioform) | [![docs.rs](https://img.shields.io/docsrs/dioform?style=flat-square)](https://docs.rs/dioform) |
+| [`dioform-core`](crates/dioform-core/) | Manage form state and validation without a renderer | [![crates.io](https://img.shields.io/crates/v/dioform-core?style=flat-square)](https://crates.io/crates/dioform-core) | [![docs.rs](https://img.shields.io/docsrs/dioform-core?style=flat-square)](https://docs.rs/dioform-core) |
+| [`dioform-derive`](crates/dioform-derive/) | Derive `Form` and `FieldGroup` directly for core-only models | [![crates.io](https://img.shields.io/crates/v/dioform-derive?style=flat-square)](https://crates.io/crates/dioform-derive) | [![docs.rs](https://img.shields.io/docsrs/dioform-derive?style=flat-square)](https://docs.rs/dioform-derive) |
+| [`dioform-fullstack`](crates/dioform-fullstack/) | Map Dioxus server responses to submit errors | [![crates.io](https://img.shields.io/crates/v/dioform-fullstack?style=flat-square)](https://crates.io/crates/dioform-fullstack) | [![docs.rs](https://img.shields.io/docsrs/dioform-fullstack?style=flat-square)](https://docs.rs/dioform-fullstack) |
+| [`dioform-garde`](crates/dioform-garde/) | Attach `garde` diagnostics to form fields | [![crates.io](https://img.shields.io/crates/v/dioform-garde?style=flat-square)](https://crates.io/crates/dioform-garde) | [![docs.rs](https://img.shields.io/docsrs/dioform-garde?style=flat-square)](https://docs.rs/dioform-garde) |
+| [`dioform-validator`](crates/dioform-validator/) | Map nested `validator` errors to fields and rows | [![crates.io](https://img.shields.io/crates/v/dioform-validator?style=flat-square)](https://crates.io/crates/dioform-validator) | [![docs.rs](https://img.shields.io/docsrs/dioform-validator?style=flat-square)](https://docs.rs/dioform-validator) |
+| [`dioform-validation-adapter`](crates/dioform-validation-adapter/) | Build an adapter for another validation library | [![crates.io](https://img.shields.io/crates/v/dioform-validation-adapter?style=flat-square)](https://crates.io/crates/dioform-validation-adapter) | [![docs.rs](https://img.shields.io/docsrs/dioform-validation-adapter?style=flat-square)](https://docs.rs/dioform-validation-adapter) |
 
-Input helpers are documented in [`docs/input-helpers.md`](docs/input-helpers.md). File fields are documented in [`docs/file-fields.md`](docs/file-fields.md). Collection fields are documented in [`docs/collection-fields.md`](docs/collection-fields.md). Optional fields are documented in [`docs/optional-fields.md`](docs/optional-fields.md). Async and debounced validation are documented in [`docs/async-validation.md`](docs/async-validation.md). Validation adapters are documented in [`docs/validation-adapters.md`](docs/validation-adapters.md). Reusable field groups are introduced below.
+## Quick start
 
-The [`demo/`](demo) directory is a docs-by-example gallery with an extensive,
-feature-by-feature set of live examples mounted next to their exact source, plus
-realistic product forms that combine multiple features without quoting their
-full source. See [`demo/README.md`](demo/README.md) for the required CSS build
-and fullstack client/server command.
+With Rust 1.92 or newer, the `wasm32-unknown-unknown` target and the
+[Dioxus CLI](https://dioxuslabs.com/learn/0.7/getting_started/) for Dioxus 0.7,
+create a web app:
 
-The Dioxus facade defaults the shared validation error type to `String` for simple forms. Applications that need structured errors can choose their own `Error` type through `FormHandle<Model, Error>` or `FormConfig<Model, Error>`.
-
-## Derive Field Names
-
-`#[derive(Form)]` supports non-generic named structs with direct field accessors. By default, each rendered field name uses the Rust field identifier, while **Field Identity** remains Rust-based and separate from rendered names.
-
-Use `#[form(name = "...")]` on a field to override one rendered **Field Name** segment. Use `#[form(rename_all = "camelCase")]` on the form model to derive all non-overridden rendered field-name segments in `camelCase`:
-
-```rust
-use dioform::Form;
-
-#[derive(Form)]
-#[form(rename_all = "camelCase")]
-struct ProfileForm {
-    first_name: String,
-    #[form(name = "family-name")]
-    last_name: String,
-}
-
-let fields = ProfileForm::fields();
-assert_eq!(fields.first_name().identity().as_str(), "first_name");
-assert_eq!(fields.first_name().field_name(), "firstName");
-assert_eq!(fields.last_name().field_name(), "family-name");
+```bash
+cargo new greeting
+cd greeting
+cargo add dioform dioxus --features dioxus/web
 ```
 
-The generated `ProfileFormFields` accessor namespace implements `Copy`, `Clone`,
-`Debug`, and `Default` without requiring those traits on the form model or its
-field values. Bind it once with `let fields = ProfileForm::fields();` and capture
-it in multiple `move` closures:
+Replace `src/main.rs` with this form. `use_form` owns the draft and
+`managed_submit` passes an owned snapshot to the handler when validation succeeds.
 
 ```rust
-let first_name = move || fields.first_name();
-let last_name = move || fields.last_name();
-assert_eq!(first_name().field_name(), "firstName");
-assert_eq!(last_name().field_name(), "family-name");
-```
-
-Supported `rename_all` values: `"camelCase"`. Field-level `#[form(name = "...")]` takes precedence over the form-level policy. Serde rename attributes are intentionally not used for form field names.
-
-Use `field_name_owned()` for an owned **Field Name** that can outlive a temporary
-path, including inline RSX attributes:
-
-```rust
-rsx! {
-    input { name: ProfileForm::fields().first_name().field_name_owned() }
-}
-```
-
-The accessor copies the name into a `String`, preserving field-name overrides
-and policies. Dioxus 0.7 accepts `String` directly as an attribute value. Use
-`field_name()` for a borrowed `&str` when the path remains in scope.
-
-### Core-only Models
-
-The derives generate paths through `::dioform` by default. For server validation
-or another renderer, depend directly on core and the derive crate:
-
-```toml
-[dependencies]
-dioform-core = "0.11"
-dioform-derive = "0.11"
-```
-
-Use the model-level `#[form(crate = "…")]` attribute to select the generated
-crate path. Both `Form` and `FieldGroup` support it; a renamed dependency can be
-selected the same way. Core-only models use `::dioform_core`:
-
-```rust
-use dioform_core::Form;   // Trait providing fields().
-use dioform_derive::Form; // Derive macro, in a separate namespace.
-
-#[derive(Clone, Form)]
-#[form(crate = "::dioform_core")]
-struct SignupForm {
-    email: String,
-}
-
-assert_eq!(SignupForm::fields().email().field_name(), "email");
-```
-
-The same shared model can be consumed by the Dioxus facade in a client
-application. See [Validating on the Server with `dioform-core`](crates/dioform-core/README.md#validating-on-the-server-with-dioform-core)
-for validator registration, trigger selection, and owned diagnostic extraction.
-
-## Reusable Field Groups
-
-`#[derive(FieldGroup)]` generates a typed field-group map for reusable groups of fields. A group can be mounted under a nested typed path, or explicitly mapped into a form with a different shape, while reusable rendering still receives an explicit `FormHandle<Model>`.
-
-```rust
+use dioform::prelude::*;
 use dioxus::prelude::*;
-use dioform::{FieldGroup, Form, FormHandle};
 
-#[derive(Clone, Form, FieldGroup)]
-pub struct Address {
-    pub street: String,
-    pub city: String,
-    pub zip: String,
+#[derive(Clone, Default, Form)]
+struct Greeting {
+    name: String,
 }
 
-#[derive(Clone, Form)]
-pub struct CheckoutForm {
-    billing: Address,
+fn main() {
+    dioxus::launch(App);
 }
 
-#[derive(Clone, Form)]
-pub struct ProfileForm {
-    street_line: String,
-    locality: String,
-    postcode: String,
-}
-
-fn address_fields<Model>(form: &FormHandle<Model>, fields: AddressFieldGroupMap<Model>) -> Element
-where
-    Model: 'static,
-{
-    let street = form.text(fields.street());
-    let city = form.text(fields.city());
-    let zip = form.text(fields.zip());
+#[component]
+fn App() -> Element {
+    let form = use_form(Greeting::default());
+    let name = form.text(Greeting::fields().name());
+    let submit = form.managed_submit();
+    let mut message = use_signal(String::new);
 
     rsx! {
-        fieldset {
-            input { name: street.name(), value: street.value() }
-            input { name: city.name(), value: city.value() }
-            input { name: zip.name(), value: zip.value() }
+        form {
+            onsubmit: move |event| {
+                submit.on_submit(event, |snapshot| {
+                    message.set(format!("Hello, {}!", snapshot.value().name));
+                    SubmitErrors::none()
+                });
+            },
+            label {
+                "Your name"
+                input {
+                    name: name.name(),
+                    value: name.value(),
+                    oninput: name.oninput(),
+                    onblur: name.onblur(),
+                }
+            }
+            button { r#type: "submit", "Greet" }
         }
+        p { "{message}" }
     }
-}
-
-fn checkout_address(form: FormHandle<CheckoutForm>) -> Element {
-    let billing = Address::mount(CheckoutForm::fields().billing());
-
-    rsx! { {address_fields(&form, billing)} }
-}
-
-fn profile_address(form: FormHandle<ProfileForm>) -> Element {
-    let address = AddressFieldGroupMap {
-        street: ProfileForm::fields().street_line(),
-        city: ProfileForm::fields().locality(),
-        zip: ProfileForm::fields().postcode(),
-    };
-
-    rsx! { {address_fields(&form, address)} }
 }
 ```
 
-Field groups do not own validation or collection item identity. Register cross-field rules with existing form validators, and use collection bindings for collection item fields.
+Serve the app. If you have `wasm-bindgen` on your `PATH`, its CLI version
+must match the `wasm-bindgen` package in the app's `Cargo.lock`.
 
-## Splitting a Form Across Components
+```bash
+dx serve --platform web
+```
 
-`FormHandle` is a Dioxus prop: it compares by observable identity — the form instance together with its form ID namespace — so a `#[component]` can take one, and prop diffing never forces a re-render for a handle that has not changed. Pass the handle as a prop when a component renders part of one form. Use a [**Form Context Scope**](docs/form-context.md) instead when a handle would otherwise be threaded through a subtree of renderless helpers.
+Open the address printed by `dx`, enter `Ada` and click **Greet**. The page
+shows **Hello, Ada!** without reloading. Next, [add validation](demo/src/examples/happy_path.rs).
 
-Either way, a component boundary is a hook-ownership boundary. Bindings that call a `use_` hook — `use_parsed_text`, `use_number`, `use_date`, the collection-item helpers — own hook state in the scope that calls them, so they belong to the component that renders them; `docs/collection-fields.md` covers what that means for keyed collection rows. Value bindings such as `form.text(...)` own no hook state and can be built anywhere, which is why the field-group helper above stays a plain `fn`: it is parameterised by a field group map rather than by a form, which is not something a prop boundary or context could supply. A component that receives a handle uses it directly and must not re-adopt it with `use_form_handle`, whose cleanup would deactivate the owner's form at the child's unmount.
+## Examples
 
-`ValidationMode::on_commit()` is the default validation mode: validators run on **Commit** and submit, but not on every change. Use `ValidationMode::on_submit()` for true submit-only validation, `ValidationMode::on_change()` when value changes should also run validation, or `ValidationMode::submit_then_revalidate()` to validate on submit before the first submit attempt and then revalidate on change or Commit. Validator registration still uses explicit `ValidationTriggers`; the validation mode only controls automatic execution, and `ErrorVisibilityPolicy` controls when stored errors are shown. A binding's native `onblur()` convenience reports Commit and then **Focus Exit**; custom widgets can report the two events independently.
+Try the [interactive gallery](https://dioform-demo.dioxus.cc/) or
+[run it locally](demo/README.md). Select **Source** on a feature page to see
+the Rust code behind the form.
 
-Design terminology lives in [`CONTEXT.md`](CONTEXT.md).
+## Documentation
 
-The first release intentionally keeps form drafts form-owned, reinitialization explicit, input parsing separate from validation, collection item identity library-owned and opaque, and Dioxus access explicit through `FormHandle` as the primary path. Optional typed context access is documented in [`docs/form-context.md`](docs/form-context.md). Advanced escape hatches such as `FormHandle::write_advanced` are intentionally named as low-level APIs.
+| I want to… | Start here |
+|---|---|
+| Customize HTML names or reuse an address form | [Field paths and groups](docs/form-models.md) |
+| Bind text, numbers, dates and optional values | [Input helpers](docs/input-helpers.md) · [Optional fields](docs/optional-fields.md) |
+| Add, move or remove rows | [Collection fields](docs/collection-fields.md) |
+| Share a form across components | [Form context](docs/form-context.md) |
+| Check a value asynchronously | [Async validation](docs/async-validation.md) |
+| Use `garde` or `validator` | [Validation adapters](docs/validation-adapters.md) |
+| Choose who sends the form | [Browser submission](docs/browser-submission.md) |
+| Validate a submitted model on the server | [Server validation](crates/dioform-core/README.md#validating-on-the-server-with-dioform-core) |
 
-## Development
+See the [documentation index](docs/README.md) for all guides.
 
-In the `devenv` shell, run `just ci` to run the [CI](.github/workflows/ci.yaml)
-checks locally and build the demo for Cloudflare. To run individual checks, see the
-[workspace recipes](justfile) and [demo recipes](demo/justfile).
+## Feature flags
 
-CI runs on pull requests and pushes to `main`. The [Deploy](.github/workflows/deploy.yaml)
-workflow creates demo previews for same-repository pull requests opened by people
-and handles production deployments.
+All switches below are off by default. `dioform` always includes both derives.
 
-Run [Release](.github/workflows/release.yaml) on `main` with an exact version
-or a patch, minor or major bump. The workflow verifies all seven public
-packages, pushes the version commit and annotated `v{version}` tag atomically,
-publishes missing crates and creates the GitHub Release.
-After a successful run, [Update demo lockfile](.github/workflows/update-demo.yaml)
-refreshes `demo/Cargo.lock` on `main` in a separate commit if needed.
+### `dioform`
 
-If publication is interrupted, use **Re-run failed jobs** on the original
-run. Already published, non-yanked crate versions are skipped. If a push or
-`gh release create` result is uncertain, check the remote tag and GitHub
-Release before retrying.
+| Feature | Default | Description |
+|---|:---:|---|
+| `dioxus-field` | | Connect compatible bindings to `dioxus_field::Binding` and `FieldContext` |
+| `serde` | | Forward to `dioform-core/serde` for snapshot serialization |
+
+### `dioform-core`
+
+| Feature | Default | Description |
+|---|:---:|---|
+| `serde` | | Serialize and deserialize [form-state snapshots](docs/form-state-serialization.md) |
+
+### `dioform-fullstack`
+
+| Feature | Default | Description |
+|---|:---:|---|
+| `server` | | Enable `dioxus-server` and `dioxus-fullstack/server` in the native server build only |
+
+## Validation and submission
+
+By default, `ValidationMode::on_commit()` runs automatic validation when a
+field is committed or the form is submitted. A native binding's `onblur()`
+reports a commit followed by focus exit. Custom controls can report these
+separately. Choose `on_change()`, `on_submit()` or `submit_then_revalidate()`
+to change when validation runs. `ValidationTriggers` select the rules for each
+event, and `ErrorVisibilityPolicy` controls when stored errors appear.
+
+Use managed submission if client-side async checks must finish before the
+handler runs. Browser preflight only checks synchronous rules and existing
+blockers. Always validate incoming values on the server.
 
 ## License
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <http://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.
 

@@ -1,7 +1,10 @@
 # dioform-derive
 
-Derive macros for [Dioform](https://github.com/sagikazarmark/dioform)
-typed field paths.
+[![crates.io](https://img.shields.io/crates/v/dioform-derive?style=flat-square)](https://crates.io/crates/dioform-derive)
+[![docs.rs](https://img.shields.io/docsrs/dioform-derive?style=flat-square)](https://docs.rs/dioform-derive)
+[![Rust version](https://img.shields.io/crates/msrv/dioform-derive?style=flat-square)](https://crates.io/crates/dioform-derive)
+
+**Derive typed field paths and reusable field groups for [Dioform](https://github.com/sagikazarmark/dioform).**
 
 This crate provides `#[derive(Form)]` and `#[derive(FieldGroup)]` for non-generic
 named form structs. `#[derive(Form)]` generates typed field accessors where each
@@ -13,15 +16,17 @@ mapped into a differently shaped form.
 For Dioxus applications, these macros are re-exported by the
 [`dioform`](https://crates.io/crates/dioform) facade.
 
-## Core-only Models
+## Quick start
+
+### Core-only models
 
 For server validation or another renderer, depend on core and the macros directly:
 
-```toml
-[dependencies]
-dioform-core = "0.11"
-dioform-derive = "0.11"
+```bash
+cargo add dioform-core dioform-derive
 ```
+
+In a Rust test, derive `Form` and check the rendered name of the email field:
 
 ```rust
 use dioform_core::Form;   // Trait providing fields().
@@ -49,8 +54,8 @@ for validation execution and owned diagnostics.
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](../../LICENSE-APACHE) or <http://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](../../LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.
 

@@ -2,22 +2,56 @@
 
 [![crates.io](https://img.shields.io/crates/v/dioform-garde?style=flat-square)](https://crates.io/crates/dioform-garde)
 [![docs.rs](https://img.shields.io/docsrs/dioform-garde?style=flat-square)](https://docs.rs/dioform-garde)
+[![Rust version](https://img.shields.io/crates/msrv/dioform-garde?style=flat-square)](https://crates.io/crates/dioform-garde)
 
-**Renderer-agnostic [`garde`](https://crates.io/crates/garde) validation adapter for [Dioform Core](https://crates.io/crates/dioform-core).**
+**Attach [`garde`](https://crates.io/crates/garde) validation errors to [Dioform](https://github.com/sagikazarmark/dioform) fields without a renderer.**
 
 This is an opt-in validation adapter: it depends on `dioform-core` and `garde`,
 but not on the Dioxus facade crate. The adapter registers one synchronous
 form-level validator and maps every `garde::Report` diagnostic into the
 application's shared validation error type.
 
-Simple forms whose validation error type is `String` can use
-`GardeValidationBuilder::register_string_errors`. Richer applications should
+## Quick start
+
+Add the core and adapter, then enable the `garde` features your rules need.
+This example uses `garde` 0.23 with its derive macro:
+
+```bash
+cargo add dioform-core dioform-derive dioform-garde
+cargo add garde --no-default-features --features derive
+```
+
+In a Rust test, register the validator and check a blank name:
+
+```rust
+use dioform_core::{Form, FormCore, ValidationTrigger};
+use dioform_derive::Form;
+use dioform_garde::GardeValidationExt;
+
+#[derive(Clone, Default, Form, garde::Validate)]
+#[form(crate = "::dioform_core")]
+struct Profile {
+    #[garde(length(min = 1))]
+    name: String,
+}
+
+let mut form = FormCore::new(Profile::default());
+form.garde_validation().derived_path_map().register_string_errors();
+form.validate_all(ValidationTrigger::Submit);
+let errors = form.validation_errors();
+assert_eq!(errors[0].field_identity(), Some(Profile::fields().name().identity()));
+```
+
+The derived path map attaches the error to `name`. For structured errors,
 provide an explicit mapper that preserves the external `garde` path, message, and
-selected Dioform target in their own enum or struct error type. Context-aware
+selected Dioform target in your own enum or struct error type. Context-aware
 validation translates Dioform's `FormValidatorContext` into the external
 `garde::Validate::Context` value.
 
-## Collection Rows
+See the [validation adapter guide](https://github.com/sagikazarmark/dioform/blob/main/docs/validation-adapters.md)
+for Dioxus registration and custom mapping.
+
+## Collection rows
 
 Configure collection diagnostics with a structured matcher and typed collection
 paths instead of exact entries such as `lines[0].description`:
@@ -80,23 +114,12 @@ nested inside collection items are not supported. `FieldPath::direct` is a
 semantic trust boundary: Dioform can reject a captured identity, but cannot
 prove that manually supplied accessors agree with their static identity.
 
-See [`docs/validation-adapters.md`](https://github.com/sagikazarmark/dioform/blob/main/docs/validation-adapters.md)
-in the workspace for usage patterns and dependency guidance.
-
-## Install
-
-```toml
-[dependencies]
-dioform-garde = "0.11"
-garde = { version = "0.23", features = ["derive"] }
-```
-
 ## License
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](../../LICENSE-APACHE) or <http://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](../../LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.
 

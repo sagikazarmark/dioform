@@ -1,3 +1,5 @@
+#![warn(missing_docs)]
+
 //! Dioxus-facing facade for Dioform.
 //!
 //! This crate provides explicit [`FormHandle`] access, optional typed Dioxus context access,
@@ -10729,6 +10731,8 @@ impl<Model, Error> FormHandle<Model, Error> {
         }
     }
 
+    /// Replaces a field programmatically, notifying listeners and applying the form's
+    /// change-validation policy.
     pub fn set_field<Value>(&self, path: FieldPath<Model, Value>, value: Value) {
         let field = path.identity();
         let field_name = path.field_name().to_owned();

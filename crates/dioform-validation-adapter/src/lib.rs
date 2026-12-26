@@ -1,3 +1,5 @@
+#![warn(missing_docs)]
+
 //! Shared support for Dioform **Validation Adapters**.
 //!
 //! A **Validation Adapter** maps an external validation library's diagnostics into the form's shared

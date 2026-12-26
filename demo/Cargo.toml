@@ -1,11 +1,22 @@
+# The gallery and Worker share a deployment profile and a separate lockfile.
 [workspace]
+resolver = "3"
 members = ["worker"]
 
-[package]
-name = "demo"
+[workspace.package]
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.92"
+
+[workspace.dependencies]
+axum = { version = "0.8", default-features = false, features = ["form"] }
+serde = { version = "1", features = ["derive"] }
+
+[package]
+name = "demo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
 publish = false
 
 # The app: a native fullstack server and its wasm client, or a wasm SPA client for
@@ -22,13 +33,11 @@ fullstack-web = ["dioxus/fullstack", "web"]
 server = ["dep:axum", "dioform-fullstack/server", "dioxus/fullstack", "dioxus/server"]
 
 [dependencies]
-axum = { version = "0.8", default-features = false, features = ["form"], optional = true }
-
-# The library being demonstrated.
 dioform = { path = "../crates/dioform", features = ["dioxus-field"] }
 dioform-fullstack = { path = "../crates/dioform-fullstack" }
 dioform-garde = { path = "../crates/dioform-garde" }
 
+axum = { workspace = true, optional = true }
 # The rendering pieces the pages need, with the platform/fullstack features
 # layered on per build target above.
 dioxus = { version = "0.7", default-features = false, features = [
@@ -47,16 +56,11 @@ dioxus = { version = "0.7", default-features = false, features = [
 dioxus-code = "0.1.2"
 # Dependencies added by `dx components add` for the vendored daisyUI components.
 dioxus-field = { version = "0.10.0", default-features = false }
-dioxus-primitives = { git = "https://github.com/DioxusLabs/components", rev = "8db95e8d6e024f3181547100ba74724db0793780", version = "0.0.1", default-features = false, features = [
-    "router",
-] }
-garde = { version = "0.23", default-features = false, features = [
-    "derive",
-    "email",
-] }
+dioxus-primitives = { version = "0.0.1", git = "https://github.com/DioxusLabs/components", rev = "8db95e8d6e024f3181547100ba74724db0793780", default-features = false, features = ["router"] }
+garde = { version = "0.23", default-features = false, features = ["derive", "email"] }
 # SPA client → Worker `/api/*` fetch.
 gloo-net = "0.6"
-serde = { version = "1", features = ["derive"] }
+serde = { workspace = true }
 
 # Applies to every member: Cargo ignores profiles in `worker/Cargo.toml`.
 [profile.release]
@@ -68,6 +72,18 @@ panic = "abort"
 # wasm-bindgen needs the target_features section when generating Worker catch wrappers.
 strip = false
 incremental = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[lints]
+workspace = true
 
 [workspace.metadata.release]
 release = false

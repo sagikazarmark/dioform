@@ -1,4 +1,5 @@
 #![doc = include_str!("../README.md")]
+#![warn(missing_docs, clippy::pedantic)]
 
 use proc_macro::TokenStream;
 use syn::{DeriveInput, parse_macro_input};
