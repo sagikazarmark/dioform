@@ -216,10 +216,13 @@ Run [Release](.github/workflows/release.yaml) on `main` with an exact version
 or a patch, minor or major bump. The workflow verifies all seven public
 packages, pushes the version commit and annotated `v{version}` tag atomically,
 publishes missing crates and creates the GitHub Release.
+After a successful run, [Update demo lockfile](.github/workflows/update-demo.yaml)
+refreshes `demo/Cargo.lock` on `main` in a separate commit if needed.
 
 If publication is interrupted, use **Re-run failed jobs** on the original
-run. Already published, non-yanked crate versions are skipped. If the final
-`gh release create` result is uncertain, check GitHub Releases before retrying.
+run. Already published, non-yanked crate versions are skipped. If a push or
+`gh release create` result is uncertain, check the remote tag and GitHub
+Release before retrying.
 
 ## License
 
