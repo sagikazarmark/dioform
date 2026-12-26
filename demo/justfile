@@ -2,9 +2,31 @@ set lazy
 set default-list
 set ignore-comments
 
-# Run the demo checks from the devenv project root.
+# Run the demo checks.
+ci: fmt audit deny clippy test build e2e-production e2e-fullstack
+
+# Check formatting.
+fmt:
+    cargo fmt --all --check
+
+# Audit the demo lockfile.
+audit:
+    cargo audit
+
+# Check the demo dependency policy.
+deny:
+    cargo deny --workspace --all-features --locked --config ../deny.toml check
+
+# Lint both clients and backends.
+clippy: build-assets
+    cargo clippy --no-default-features --features web --target wasm32-unknown-unknown --locked -- --deny warnings
+    cargo clippy --no-default-features --features fullstack-web --target wasm32-unknown-unknown --locked -- --deny warnings
+    cargo clippy --no-default-features --features server --locked -- --deny warnings
+    cargo clippy -p demo-worker --target wasm32-unknown-unknown --locked -- --deny warnings
+
+# Also exercise SSR and the native server functions.
 [working-directory("..")]
-ci: test build
+e2e-fullstack:
     #!/usr/bin/env bash
     set -euo pipefail
     if ! devenv processes status demo:serve >/dev/null 2>&1; then
@@ -67,3 +89,9 @@ e2e *args:
 [positional-arguments]
 screenshots *args:
     npm exec -- playwright test --config playwright.screenshots.config.ts "$@"
+
+# Exercise the release bundle from `just demo build`.
+[positional-arguments]
+e2e-production *args:
+    test -s dist/public/index.html
+    DEMO_PRODUCTION=1 npm exec -- playwright test "$@"
