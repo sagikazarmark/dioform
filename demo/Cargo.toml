@@ -68,3 +68,6 @@ panic = "abort"
 # wasm-bindgen needs the target_features section when generating Worker catch wrappers.
 strip = false
 incremental = false
+
+[workspace.metadata.release]
+release = false
