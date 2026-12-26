@@ -6,15 +6,10 @@ set ignore-comments
 mod demo
 
 # Run the CI jobs.
-ci: fmt clippy test doc audit deny demo::test demo::build
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if ! devenv processes status demo:serve >/dev/null 2>&1; then
-        devenv up -d demo:serve
-        trap 'devenv down' EXIT
-    fi
-    devenv processes wait
-    devenv shell -- just demo e2e
+ci: ci-lib demo::ci
+
+# Check the library workspace.
+ci-lib: fmt clippy test doc audit deny
 
 # Check formatting.
 fmt:

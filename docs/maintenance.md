@@ -1,6 +1,7 @@
 # Maintaining Dioform
 
-Run `just ci` in the `devenv` shell for the [CI checks](../.github/workflows/ci.yaml).
+In the `devenv` shell, run `just ci-lib` for [CI](../.github/workflows/ci.yaml),
+`just demo ci` for [Demo / CI](../.github/workflows/demo-ci.yaml), or `just ci` for both.
 See the [workspace](../justfile) and [demo](../demo/justfile) recipes for
 individual checks.
 
@@ -60,7 +61,7 @@ cargo fmt
 Run [Release](../.github/workflows/release.yaml) on `main` with an exact
 version or a patch, minor or major bump. It verifies all seven public crates,
 pushes the version commit and annotated tag, publishes missing crates and
-creates the GitHub Release. [Update demo lockfile](../.github/workflows/update-demo.yaml)
+creates the GitHub Release. [Demo / Update](../.github/workflows/demo-update.yaml)
 then refreshes `demo/Cargo.lock` if needed.
 
 If publication is interrupted, use **Re-run failed jobs** on the original
