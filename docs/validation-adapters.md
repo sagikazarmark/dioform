@@ -17,9 +17,9 @@ Choose the derive and rule features your application needs:
 
 ```toml
 [dependencies]
-dioform-core = "0.7"
-dioform-derive = "0.7"
-dioform-garde = "0.7"
+dioform-core = "0.12"
+dioform-derive = "0.12"
+dioform-garde = "0.12"
 garde = { version = "0.23", default-features = false, features = ["derive", "email"] }
 ```
 
@@ -339,9 +339,10 @@ Applications own their `validator` feature choices. The adapter depends on `vali
 
 ```toml
 [dependencies]
-dioform-core = "0.2"
-dioform-validator = "0.2"
-validator = { version = "0.20", features = ["derive"] }
+dioform-core = "0.12"
+dioform-derive = "0.12"
+dioform-validator = "0.12"
+validator = { version = "0.21", features = ["derive"] }
 ```
 
 ## Flattened Diagnostic Paths

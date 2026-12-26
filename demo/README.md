@@ -1,152 +1,91 @@
-# dioform demo
+# Dioform demo
 
-A docs-by-example gallery for `dioform`.
+**Try [Dioform](../README.md) controls, validation and submission in a working Dioxus app.**
 
-## Build targets
+Switch between **Demo** and **Source** on a feature page, or explore how
+several features work together in a checkout, invoice or project planner.
 
-The app is the `demo` crate, which builds for three targets via Cargo features:
+[Live demo](https://dioform-demo.dioxus.cc/) · [Project](../README.md) · [Documentation](../docs/README.md) · [API reference](https://docs.rs/dioform)
 
-| Feature         | What it is                                                                           |
-| --------------- | ------------------------------------------------------------------------------------ |
-| `web`           | Cloudflare-SPA client; reaches the backend by fetching the Worker's `/api/*` routes. |
-| `fullstack-web` | Native fullstack client; calls Dioxus server functions directly.                     |
-| `server`        | Native fullstack server (SSR + server functions).                                    |
+[![A registration form with Remote selected and the two submitted fields in the server receipt](../docs/images/preview.png)](https://dioform-demo.dioxus.cc/submit/browser)
 
-The Cloudflare Worker that serves the `web` build is a separate crate in [`worker/`](worker):
-static assets plus the `/api/*` routes.
+## Try it
 
-Cloudflare Workers can't run Dioxus fullstack (server functions pull in Tokio networking paths
-that don't compile for Workers), so the Worker serves the signup validation rule as a plain
-Axum route. It includes `src/signup.rs` and `src/browser_post.rs` by path to share the
-validation rule and browser POST handler with the native server.
+1. Open [Browser & progressive submission](https://dioform-demo.dioxus.cc/submit/browser).
+2. Enter `Al` in **Display name** and click **Send browser POST**. The form
+   asks for at least three characters. No request reaches the server.
+3. Enter `Ada Lovelace`, select **Remote** and submit again. **Last server
+   response** shows `displayName: Ada Lovelace` and `attendanceMode: remote`.
+4. Select **Source** to see how `rename_all = "camelCase"` supplies the HTML
+   names. The [receipt endpoint](src/browser_post.rs) echoes the browser's
+   submitted fields without saving them.
 
-## What it covers
+## Examples
 
-**Basics**: minimal form, a complete happy-path form, all field bindings
-(text/textarea/checkbox/select/radio), direct `dioxus-field` integration with the daisyUI
-components vendored from the `dioxus-daisyui-components` registry, and parsed inputs
-(number/money).
-
-**Validation**: validation modes & triggers, field & form (cross-field) validators, the
-whole-form error summary, async & debounced validation, and the `garde` validation adapter.
-
-**Fields & state**: collections (append/insert/remove/move/swap/replace/clear), collection item
-validation, file fields, nested structs & composed paths with field-name overrides, reusable
-field groups, dirty/touched/blurred/pristine meta with reset/reset_field/reinitialize, listeners
-& dependent-field resets, and full form-state snapshot capture/restore.
-
-**Submission**: submit intents (save draft vs publish), managed/browser/progressive submission,
-and structured submit errors with stale-error clearing.
-
-**Server**: fullstack server-function validation via `dioform-fullstack` and a shared
-Axum endpoint for browser POST receipts.
-
-**Realistic forms**: signup, checkout (conditional shipping), invoice (repeatable line items),
-and a nested project planner, combining several features per page.
-
-## Prerequisites
-
-The root devenv shell supplies Rust, the `wasm32-unknown-unknown` target, npm, a
-wasm-capable LLVM Clang, `just`, `dx`, `wasm-bindgen`, `worker-build` and the Playwright
-browsers. Without devenv, install the equivalent tools yourself. The demo recipes install
-the Cloudflare CLI and Wrangler from `package-lock.json` with `npm ci`.
+| Example | What to try | Source |
+|---|---|---|
+| [Minimal form](https://dioform-demo.dioxus.cc/minimal) | Enter a name and click **Greet** to see the submitted value | [Rust](src/examples/minimal.rs) |
+| [Parsed inputs](https://dioform-demo.dioxus.cc/parsed) | Type letters in the price field and check the last valid total | [Rust](src/examples/parsed_inputs.rs) |
+| [Collection item validation](https://dioform-demo.dioxus.cc/collections/validation) | Clear a guest's name and leave the field to see the row error | [Rust](src/examples/collection_validation.rs) |
+| [Submit intents](https://dioform-demo.dioxus.cc/submit/intents) | Leave the title blank and compare **Save draft** with **Publish** | [Rust](src/examples/submit_intents.rs) |
+| [Browser & progressive](https://dioform-demo.dioxus.cc/submit/browser) | Compare a browser POST with managed submission | [Rust](src/examples/browser_submission.rs) |
+| [Server validation](https://dioform-demo.dioxus.cc/server) | Submit `taken@example.com` and check the email error | [Rust](src/examples/server_validation.rs) |
+| [Invoice](https://dioform-demo.dioxus.cc/forms/invoice) | Add line items and edit their quantities to change the total | [Rust](src/pages/forms/invoice.rs) |
 
 ## Run locally
 
-In the devenv shell:
+Install [devenv](https://devenv.sh/getting-started/) and run this from the
+repository root:
 
-```sh
+```bash
 devenv up demo:serve
 ```
 
-This builds the assets, then runs two devenv processes side by side ([`_devenv.nix`](_devenv.nix)):
-`demo:serve` (the app) and `demo:assets` (its stylesheet), both rebuilding on change. The app gets
-the first free port from 8080 up; its log shows which.
+This builds the stylesheet and starts the asset watcher and fullstack server.
+Open the address in the server log (the first free port starting at
+`http://127.0.0.1:8080`). Select **Minimal form** in the sidebar and try **Greet**.
 
-Without devenv, run `just build-assets` in `demo/`, then `just watch-assets` and `just serve`, each
-in its own terminal.
+### Without devenv
 
-`--features fullstack-web` is required: the plain `web` feature is the Cloudflare-SPA client
-(its backend calls target the Worker), while `fullstack-web` calls the local server functions.
-`assets/style.css` is generated from `style.css` (Tailwind + daisyUI) and is git-ignored.
+Install [Rust](https://rustup.rs/) with the `wasm32-unknown-unknown` target,
+[Node.js and npm](https://nodejs.org/), [just](https://just.systems/) and
+the [Dioxus CLI](https://dioxuslabs.com/learn/0.7/getting_started/) for Dioxus 0.7.
+From `demo/`, run:
 
-### Try progressive submission
-
-Open `/submit/browser` on the running demo. Enter `Al` and click **Send browser POST**.
-Dioform's submit validator blocks the request. Change the name to `Ada Lovelace`, select
-**Remote**, and submit again. The browser targets the receipt frame, which displays the
-server's decoded `displayName` and `attendanceMode` pairs. Both names come from Field
-metadata. The [endpoint](src/browser_post.rs) echoes the submitted fields without saving them.
-
-The native fullstack server and Cloudflare Worker both serve `POST /api/browser-post`.
-Static files alone cannot serve the receipt. Preflight and the interactive radio group
-require JavaScript; the Worker serves a client-rendered SPA. To run the Chromium check
-against the local fullstack server, run `just demo e2e browser-submission.spec.ts` from
-the repository root (set `PLAYWRIGHT_BASE_URL` if the port differs from 8080).
-
-## Build, test and deploy
-
-```sh
-just demo test             # native tests
-just demo build            # the Worker and the SPA, packaged into .cloudflare/output/v1
-just demo e2e              # Playwright suite against the running demo
-just demo screenshots      # every page at mobile, tablet and desktop sizes, into build/screenshots
-just demo screenshots --project desktop  # only the 1440x900 viewport
+```bash
+just build-assets
+just serve
 ```
 
-Start the demo as described above before running `just demo e2e` or `just demo screenshots`.
-Both commands pass arguments to `playwright test` and use `PLAYWRIGHT_BASE_URL`
-(default `http://127.0.0.1:8080`). The E2E report lands in `build/playwright`.
-Screenshots are full-page PNGs grouped by viewport size in `build/screenshots`.
+For live CSS updates, run `just watch-assets` in another terminal in `demo/`.
 
-To run the E2E checks as CI does, start the demo in the background:
+### Local Worker
 
-```sh
-devenv up -d demo:serve
-devenv processes wait
-devenv shell -- just demo e2e
-devenv down
-```
+To try the hosted architecture locally, use the repository's `devenv` shell.
+It supplies `worker-build`, `wasm-bindgen` and a WASM-capable Clang. From
+`demo/`, run the following and open the URL printed by the Cloudflare CLI:
 
-The readiness test connects to `/_dioxus/build_status` on `dx serve`. It waits for
-`Ready` before opening the browser page, reports `BuildError` immediately, and checks
-that the app hydrates. An HTTP 200 alone can mean the Dioxus loading page is still up.
-
-From `demo/`, run `npm exec -- cf dev` to serve the Worker locally. With Cloudflare
-authentication configured, deploy the output of `just build` or build a named preview:
-
-```sh
-npm exec -- cf deploy --prebuilt
-
+```bash
 just prepare-cloudflare
-npm exec -- cf previews deploy --preview-name my-preview
+npm exec -- cf dev
 ```
 
-[CI](../.github/workflows/ci.yaml) runs the native tests and Playwright suite on pull
-requests and pushes to `main`.
+## How it works
 
-[Deploy](../.github/workflows/deploy.yaml) authenticates with Cloudflare STS (GitHub OIDC).
-For same-repository pull requests opened by a person,
-[`cf-preview`](../.github/actions/cf-preview/action.yaml) builds and deploys `pr-<number>`
-and updates the PR comment. The production job uses
-[`cf-deploy`](../.github/actions/cf-deploy/action.yaml) to build and deploy the demo.
+The [feature pages](src/pages/) mount the [example components](src/examples/)
+and embed the same source at compile time. `just serve` pairs the `fullstack-web`
+client with the native `server` build for Dioxus server functions. The hosted
+`web` client calls the [Worker](worker/) over HTTP instead. Both servers share
+the [signup rule](src/signup.rs) and browser POST handler.
 
-## daisyUI components
+## Troubleshooting
 
-The controls under `src/components/daisyui` are vendored from the
-[`dioxus-daisyui-components`](https://github.com/sagikazarmark/dioxus-daisyui-components)
-registry. `dx components add` copies component source into the project rather than adding a
-crate, so the files are checked in and compiled as part of the demo. They are generated: change
-them upstream, not here.
+| Problem | Solution |
+|---|---|
+| The page has no styling | Run `just build-assets` in `demo/` to generate `assets/style.css` before serving. |
+| The receipt stays empty | Enable JavaScript for preflight and the radio group. Use the fullstack server or Worker: static files alone cannot handle `POST /api/browser-post`. |
 
-To add a component, run `dx components add` from `demo/`. For example:
+## Acknowledgements
 
-```sh
-dx components add \
-  --git https://github.com/sagikazarmark/dioxus-daisyui-components \
-  --module-path src/components/daisyui \
-  dialog
-cargo fmt
-```
-
-`dx components add` also updates `Cargo.toml` with the component's dependencies.
+The [daisyUI controls](src/components/daisyui/) are vendored from the
+[`dioxus-daisyui-components` registry](https://github.com/sagikazarmark/dioxus-daisyui-components).

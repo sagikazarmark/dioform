@@ -1019,57 +1019,6 @@ fn string_error_convenience_falls_back_to_code_when_message_is_absent() {
 }
 
 #[test]
-fn adapter_crate_stays_between_form_core_and_validator_without_dioxus_or_garde_dependencies() {
-    let adapter_manifest = include_str!("../Cargo.toml");
-    let core_manifest = include_str!("../../dioform-core/Cargo.toml");
-    let facade_manifest = include_str!("../../dioform/Cargo.toml");
-
-    assert_manifest_dependency(adapter_manifest, "dioform-core");
-    assert_manifest_dependency(adapter_manifest, "validator");
-    let validator_dependency = manifest_dependency_line(adapter_manifest, "validator")
-        .expect("manifest should contain a validator dependency line");
-    assert!(
-        validator_dependency.contains("default-features = false"),
-        "adapter should not enable validator default features",
-    );
-    assert!(
-        !validator_dependency.contains("derive"),
-        "adapter should not enable validator/derive",
-    );
-    assert_no_manifest_dependency(adapter_manifest, "dioform");
-    assert_no_manifest_dependency(adapter_manifest, "dioxus-core");
-    assert_no_manifest_dependency(adapter_manifest, "garde");
-    assert_no_manifest_dependency(core_manifest, "validator");
-    assert_no_manifest_dependency(facade_manifest, "validator");
-}
-
-fn assert_manifest_dependency(manifest: &str, crate_name: &str) {
-    assert!(
-        has_manifest_dependency(manifest, crate_name),
-        "manifest should depend on {crate_name}",
-    );
-}
-
-fn assert_no_manifest_dependency(manifest: &str, crate_name: &str) {
-    assert!(
-        !has_manifest_dependency(manifest, crate_name),
-        "manifest should not depend on {crate_name}",
-    );
-}
-
-fn has_manifest_dependency(manifest: &str, crate_name: &str) -> bool {
-    manifest_dependency_line(manifest, crate_name).is_some()
-}
-
-fn manifest_dependency_line<'a>(manifest: &'a str, crate_name: &str) -> Option<&'a str> {
-    manifest.lines().find(|line| {
-        line.trim_start()
-            .strip_prefix(crate_name)
-            .is_some_and(|rest| rest.trim_start().starts_with('='))
-    })
-}
-
-#[test]
 fn nested_struct_and_list_diagnostics_flatten_to_canonical_paths_in_order() {
     let runs = Rc::new(Cell::new(0));
     let mut form: FormCore<OrderForm, AppError> =

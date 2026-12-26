@@ -3,80 +3,90 @@
 use dioxus::prelude::*;
 
 use crate::components::{DemoFooter, DemoHeader, Sidebar, SidebarNavLink, SidebarNavSection};
-use crate::pages::*;
+pub use routes::Route;
 
 const TITLE: &str = "dioform demo";
 const STYLE: Asset = asset!("/assets/style.css");
 
-/// Every page hangs off the one `Layout`, so the header, sidebar, and footer
-/// render once and the active page swaps in through the `Outlet`.
-#[derive(Routable, Clone, PartialEq, Debug)]
-pub enum Route {
-    #[layout(DemoLayout)]
-    #[route("/")]
-    Home {},
-    // Basics
-    #[route("/minimal")]
-    Minimal {},
-    #[route("/happy-path")]
-    HappyPath {},
-    #[route("/fields")]
-    FieldBindings {},
-    #[route("/dioxus-field-registry")]
-    DioxusFieldRegistry {},
-    #[route("/parsed")]
-    ParsedInputs {},
-    // Validation
-    #[route("/validation/modes")]
-    ValidationModes {},
-    #[route("/validation/validators")]
-    Validators {},
-    #[route("/validation/errors")]
-    ErrorSummary {},
-    #[route("/validation/async")]
-    AsyncValidation {},
-    #[route("/validation/adapters")]
-    AdapterValidation {},
-    // Fields & state
-    #[route("/collections")]
-    Collections {},
-    #[route("/collections/validation")]
-    CollectionValidation {},
-    #[route("/files")]
-    FileFields {},
-    #[route("/nested")]
-    NestedPaths {},
-    #[route("/field-groups")]
-    FieldGroups {},
-    #[route("/optional")]
-    OptionalFields {},
-    #[route("/state")]
-    StateMeta {},
-    #[route("/observers")]
-    Observers {},
-    #[route("/serialization")]
-    Serialization {},
-    // Submission
-    #[route("/submit/intents")]
-    SubmitIntents {},
-    #[route("/submit/browser")]
-    BrowserSubmission {},
-    #[route("/submit/errors")]
-    SubmitErrors {},
-    // Server
-    #[route("/server")]
-    ServerValidation {},
-    // Realistic forms
-    #[route("/forms/signup")]
-    Signup {},
-    #[route("/forms/checkout")]
-    Checkout {},
-    #[route("/forms/invoice")]
-    Invoice {},
-    #[route("/forms/project-planner")]
-    ProjectPlanner {},
-    #[route("/:..segments")]
-    NotFound { segments: Vec<String> },
+#[allow(
+    unreachable_code,
+    reason = "Dioxus 0.7 generates a fallback after the catch-all route"
+)]
+mod routes {
+    use super::DemoLayout;
+    use crate::pages::*;
+    use dioxus::prelude::*;
+
+    /// Every page hangs off the one `Layout`, so the header, sidebar, and footer
+    /// render once and the active page swaps in through the `Outlet`.
+    #[derive(Routable, Clone, PartialEq, Debug)]
+    pub enum Route {
+        #[layout(DemoLayout)]
+        #[route("/")]
+        Home {},
+        // Basics
+        #[route("/minimal")]
+        Minimal {},
+        #[route("/happy-path")]
+        HappyPath {},
+        #[route("/fields")]
+        FieldBindings {},
+        #[route("/dioxus-field-registry")]
+        DioxusFieldRegistry {},
+        #[route("/parsed")]
+        ParsedInputs {},
+        // Validation
+        #[route("/validation/modes")]
+        ValidationModes {},
+        #[route("/validation/validators")]
+        Validators {},
+        #[route("/validation/errors")]
+        ErrorSummary {},
+        #[route("/validation/async")]
+        AsyncValidation {},
+        #[route("/validation/adapters")]
+        AdapterValidation {},
+        // Fields & state
+        #[route("/collections")]
+        Collections {},
+        #[route("/collections/validation")]
+        CollectionValidation {},
+        #[route("/files")]
+        FileFields {},
+        #[route("/nested")]
+        NestedPaths {},
+        #[route("/field-groups")]
+        FieldGroups {},
+        #[route("/optional")]
+        OptionalFields {},
+        #[route("/state")]
+        StateMeta {},
+        #[route("/observers")]
+        Observers {},
+        #[route("/serialization")]
+        Serialization {},
+        // Submission
+        #[route("/submit/intents")]
+        SubmitIntents {},
+        #[route("/submit/browser")]
+        BrowserSubmission {},
+        #[route("/submit/errors")]
+        SubmitErrors {},
+        // Server
+        #[route("/server")]
+        ServerValidation {},
+        // Realistic forms
+        #[route("/forms/signup")]
+        Signup {},
+        #[route("/forms/checkout")]
+        Checkout {},
+        #[route("/forms/invoice")]
+        Invoice {},
+        #[route("/forms/project-planner")]
+        ProjectPlanner {},
+        #[route("/:..segments")]
+        NotFound { segments: Vec<String> },
+    }
 }
 
 #[component]

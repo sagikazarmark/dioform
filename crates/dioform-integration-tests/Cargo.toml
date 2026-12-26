@@ -1,15 +1,19 @@
 [package]
 name = "dioform-integration-tests"
 version.workspace = true
-publish = false
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+publish = false
 
-[dependencies]
+[dev-dependencies]
 dioform = { workspace = true, features = ["dioxus-field"] }
-dioform-garde = { path = "../dioform-garde" }
-dioxus-field = { workspace = true }
+dioform-garde = { workspace = true }
+
 dioxus = { version = "0.7.10", default-features = false, features = ["minimal"] }
+dioxus-field = { workspace = true }
 dioxus-ssr = "0.7.10"
-garde = { version = "0.23", default-features = false }
+garde = { workspace = true }
+
+[lints]
+workspace = true

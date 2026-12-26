@@ -46,7 +46,7 @@ Progressive preflight checks mounted **Parse Blockers**, runs synchronous submit
 The [registry example](../demo/src/examples/browser_submission.rs) uses `use_field_context()`
 on a text binding and a radio group. Call the hook unconditionally for each control to keep
 its focus request stable and its metadata reactive. The browser posts the named input and
-the selected radio, not the typed draft. [Run the demo](../demo/README.md#try-progressive-submission)
+the selected radio, not the typed draft. [Run the demo](../demo/README.md#try-it)
 to compare a blocked attempt with the field pairs received by the server.
 
 **Submit Availability** is only a prediction for browser-owned submit modes. Avoid disabling native fallback submit buttons solely from JS-only availability state unless intentionally requiring JavaScript; otherwise a no-JS user may lose the browser POST fallback even though the server remains the final authority.

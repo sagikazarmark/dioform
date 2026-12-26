@@ -2,13 +2,13 @@
 
 [![crates.io](https://img.shields.io/crates/v/dioform?style=flat-square)](https://crates.io/crates/dioform)
 [![docs.rs](https://img.shields.io/docsrs/dioform?style=flat-square)](https://docs.rs/dioform)
+[![Rust version](https://img.shields.io/crates/msrv/dioform?style=flat-square)](https://crates.io/crates/dioform)
 
 **Headless typed form state and Dioxus bindings for Rust form models.**
 
-Dioform is a Rust-first **headless form library**. The primary API is a
-compile-time **form model** with typed `FieldPath<Model, Value>` values; rendered
-field names exist for HTML interoperability, not as the main addressing mechanism.
-It is not a dynamic schema form builder or a styled component kit.
+[Dioform](https://github.com/sagikazarmark/dioform) derives typed
+`FieldPath<Model, Value>` accessors from a Rust struct. Use them with your
+own components and choose HTML names independently of field identity.
 
 This crate is the Dioxus-facing facade. It provides `FormConfig`, form hooks,
 explicit `FormHandle` APIs, headless input bindings, parse blockers, managed
@@ -17,14 +17,15 @@ low-level core/runtime/serialization types. The shared validation error type
 defaults to `String`; applications that need structured errors can choose their
 own `Error` type through `FormHandle<Model, Error>` or `FormConfig<Model, Error>`.
 
-## Install
+## Quick start
 
-```toml
-[dependencies]
-dioform = "0.11"
+In a Dioxus 0.7 application, add the library. It includes both derive macros.
+
+```bash
+cargo add dioform
 ```
 
-## Quick Start
+Try this in a Rust test to see how a naming policy and a field override interact:
 
 ```rust
 use dioform::Form;
@@ -43,32 +44,31 @@ assert_eq!(fields.first_name().field_name(), "firstName");
 assert_eq!(fields.last_name().field_name(), "family-name");
 ```
 
-## Feature Flags
+The Rust identity stays `first_name` even though the browser submits `firstName`.
 
-- `dioxus-field`: converts any compatible `FieldHandle` and the existing scalar Dioform bindings
-  into `dioxus_field::Binding` values or `dioxus_field::FieldContext`, converts parsed bindings
-  (`use_number`, `use_date`, `use_parsed_text`, and their variants) into a text-shaped
-  `Binding<String>` that reports an unresolved Parse Error as a Field error, maps Commit to
-  committed metadata and validation, maps Focus Exit to blurred/touched state and blur listeners,
-  and adds signal-backed `meta()` production for the Field Convention.
-- `serde`: enables form-state snapshot serialization by forwarding to `dioform-core/serde`.
+## Examples
 
-## Related Crates
+Bind a field and handle submission in the [complete web app](https://github.com/sagikazarmark/dioform#quick-start)
+or explore the [live gallery](https://dioform-demo.dioxus.cc/).
 
-- [`dioform-core`](https://crates.io/crates/dioform-core): renderer-agnostic form state core.
-- [`dioform-derive`](https://crates.io/crates/dioform-derive): `#[derive(Form)]` and `#[derive(FieldGroup)]`.
-- [`dioform-garde`](https://crates.io/crates/dioform-garde) / [`dioform-validator`](https://crates.io/crates/dioform-validator): optional validation adapters.
-- [`dioform-fullstack`](https://crates.io/crates/dioform-fullstack): Dioxus Fullstack submit adapters.
+## Feature flags
 
-See the [workspace README](https://github.com/sagikazarmark/dioform)
-for the full documentation, design terminology, and live examples.
+| Feature | Default | Description |
+|---|:---:|---|
+| `dioxus-field` | | Convert compatible field handles and bindings to `dioxus_field::Binding` or `FieldContext` with reactive metadata |
+| `serde` | | Enable [snapshot serialization](https://github.com/sagikazarmark/dioform/blob/main/docs/form-state-serialization.md) through `dioform-core/serde` |
+
+With `dioxus-field`, parsed inputs expose a `Binding<String>` and report
+unresolved parse errors as field errors. A commit updates metadata and can
+trigger validation. Focus exit marks the field blurred and touched and calls
+blur listeners. See [input helpers](https://github.com/sagikazarmark/dioform/blob/main/docs/input-helpers.md).
 
 ## License
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](../../LICENSE-APACHE) or <http://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](../../LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.
 

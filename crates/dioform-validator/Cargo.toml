@@ -18,5 +18,8 @@ dioform-validation-adapter = { workspace = true }
 
 validator = { version = "0.21", default-features = false }
 
+[lints]
+workspace = true
+
 [package.metadata.release]
 release = true

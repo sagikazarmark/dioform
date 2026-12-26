@@ -1,15 +1,18 @@
 [package]
 name = "demo-worker"
-version = "0.0.0"
-edition = "2024"
-rust-version = "1.92"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
 publish = false
+
+[dependencies]
+axum = { workspace = true, features = ["json"] }
+serde = { workspace = true }
+tower-service = "0.3"
+worker = { version = "0.9", features = ["http", "axum"] }
 
 [lib]
 crate-type = ["cdylib"]
 
-[dependencies]
-axum = { version = "0.8", default-features = false, features = ["form", "json"] }
-serde = { version = "1", features = ["derive"] }
-tower-service = "0.3"
-worker = { version = "0.9", features = ["http", "axum"] }
+[lints]
+workspace = true

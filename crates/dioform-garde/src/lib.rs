@@ -1,3 +1,5 @@
+#![warn(missing_docs)]
+
 //! Renderer-agnostic `garde` validation adapter for Dioform Core.
 //!
 //! This crate is an opt-in validation adapter: it depends on `dioform-core` and `garde`, but

@@ -1,3 +1,5 @@
+#![warn(missing_docs)]
+
 //! Dioxus Fullstack submit adapters for Dioform.
 //!
 //! The adapter keeps Dioform's submission lifecycle local to the form. Server functions return

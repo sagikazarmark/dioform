@@ -11,6 +11,7 @@
 //! identity sequences needed to resolve external row diagnostics.
 
 #![doc = include_str!("../README.md")]
+#![warn(missing_docs)]
 
 use std::{
     any::Any,
@@ -1170,6 +1171,7 @@ impl SubmitAvailability {
         }
     }
 
+    /// Records blockers in iteration order. An empty iterator means submission is available.
     pub fn blocked_by<Blockers>(blockers: Blockers) -> Self
     where
         Blockers: IntoIterator<Item = SubmitBlocker>,
@@ -2000,9 +2002,15 @@ impl ValidationTarget {
 #[non_exhaustive]
 pub enum CollectionValidationTargetRuleError {
     /// The collection path captures runtime identity instead of naming a static collection field.
-    UnsupportedCollectionIdentity { identity: FieldIdentity },
+    UnsupportedCollectionIdentity {
+        /// The collection path that already refers to a specific item.
+        identity: FieldIdentity,
+    },
     /// The item descendant captures runtime identity instead of naming a static descendant.
-    UnsupportedDescendantIdentity { identity: FieldIdentity },
+    UnsupportedDescendantIdentity {
+        /// The descendant path that already refers to a specific item.
+        identity: FieldIdentity,
+    },
 }
 
 /// A typed, type-erased rule for resolving an external collection row to its field target.
@@ -3235,30 +3243,56 @@ pub enum CollectionIdentitySequence {
 #[non_exhaustive]
 pub enum FormStateRestoreError {
     /// The serialized form-state format version is not supported by this crate version.
-    UnsupportedFormStateVersion { expected: u32, actual: u32 },
+    UnsupportedFormStateVersion {
+        /// The form-state format supported by this reader.
+        expected: u32,
+        /// The format recorded in the snapshot.
+        actual: u32,
+    },
     /// The serialized collection identity format version is not supported by this crate version.
-    UnsupportedCollectionIdentityVersion { expected: u32, actual: u32 },
+    UnsupportedCollectionIdentityVersion {
+        /// The identity format supported by this reader.
+        expected: u32,
+        /// The format recorded in the snapshot's collection state.
+        actual: u32,
+    },
     /// One serialized collection identity entry used a collection-item field identity as a collection.
-    UnsupportedCollectionIdentity { collection: FieldIdentity },
+    UnsupportedCollectionIdentity {
+        /// The item-specific path supplied in place of a static collection path.
+        collection: FieldIdentity,
+    },
     /// The serialized collection identity state contains the same collection more than once.
-    DuplicateCollectionIdentity { collection: FieldIdentity },
+    DuplicateCollectionIdentity {
+        /// The collection with multiple entries in the snapshot.
+        collection: FieldIdentity,
+    },
     /// One serialized collection identity sequence contains the same item identity more than once.
     DuplicateCollectionItemIdentity {
+        /// The collection containing the duplicate.
         collection: FieldIdentity,
+        /// Which ordering contains the duplicate.
         sequence: CollectionIdentitySequence,
+        /// The identity assigned to multiple rows.
         item: CollectionItemIdentity,
     },
     /// The next identity counter would reuse an identity already present in the collection state.
     InvalidNextCollectionItemIdentity {
+        /// The collection whose counter would reuse an identity.
         collection: FieldIdentity,
+        /// The next identity proposed by the snapshot.
         next_item_identity: u64,
+        /// The largest identity already assigned in this collection.
         max_item_identity: u64,
     },
     /// A registered collection rule's restored identity count does not match its model value.
     CollectionIdentityCardinalityMismatch {
+        /// The collection whose values and identities cannot be paired.
         collection: FieldIdentity,
+        /// Which ordering was checked against the model.
         sequence: CollectionIdentitySequence,
+        /// Number of rows in the corresponding model value.
         model_items: usize,
+        /// Number of identities in the serialized ordering.
         identity_items: usize,
     },
 }

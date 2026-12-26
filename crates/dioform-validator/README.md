@@ -2,16 +2,47 @@
 
 [![crates.io](https://img.shields.io/crates/v/dioform-validator?style=flat-square)](https://crates.io/crates/dioform-validator)
 [![docs.rs](https://img.shields.io/docsrs/dioform-validator?style=flat-square)](https://docs.rs/dioform-validator)
+[![Rust version](https://img.shields.io/crates/msrv/dioform-validator?style=flat-square)](https://crates.io/crates/dioform-validator)
 
-**Renderer-agnostic [`validator`](https://crates.io/crates/validator) validation adapter for [Dioform Core](https://crates.io/crates/dioform-core).**
+**Attach nested [`validator`](https://crates.io/crates/validator) errors to [Dioform](https://github.com/sagikazarmark/dioform) fields without a renderer.**
 
 This is an opt-in validation adapter: it depends on `dioform-core` and
 `validator`, but not on the Dioxus facade crate. The adapter flattens nested
 `validator` diagnostics into Dioform validation errors, mapped into the
 application's shared validation error type.
 
-See [`docs/validation-adapters.md`](https://github.com/sagikazarmark/dioform/blob/main/docs/validation-adapters.md)
-in the workspace for usage patterns and dependency guidance.
+## Quick start
+
+Add the core and adapter, then enable the derive macro on `validator` 0.21:
+
+```bash
+cargo add dioform-core dioform-derive dioform-validator
+cargo add validator --features derive
+```
+
+In a Rust test, check that a blank name produces a field error:
+
+```rust
+use dioform_core::{Form, FormCore, ValidationTrigger};
+use dioform_derive::Form;
+use dioform_validator::ValidatorValidationExt;
+
+#[derive(Clone, Default, Form, validator::Validate)]
+#[form(crate = "::dioform_core")]
+struct Profile {
+    #[validate(length(min = 1))]
+    name: String,
+}
+
+let mut form = FormCore::new(Profile::default());
+form.validator_validation().derived_path_map().register_string_errors();
+form.validate_all(ValidationTrigger::Submit);
+let errors = form.validation_errors();
+assert_eq!(errors[0].field_identity(), Some(Profile::fields().name().identity()));
+```
+
+The derived map matches direct Rust field names. For nested paths and
+custom errors, see the [adapter guide](https://github.com/sagikazarmark/dioform/blob/main/docs/validation-adapters.md#validator-adapter).
 
 ## Collection rows
 
@@ -31,12 +62,11 @@ let quantity_rule = ValidatorCollectionTargetRule::descendant(
     ValidatorCollectionPath::new(["lines"], ["quantity"]),
     lines_path(),
     line_quantity_path(),
-)?;
+).expect("the collection and descendant paths must be static");
 
 form.validator_validation()
     .collection_target_rule(quantity_rule)
     .register_string_errors();
-# Ok::<(), dioform_core::CollectionValidationTargetRuleError>(())
 ```
 
 For a collection inside named structs, include every external field component,
@@ -51,8 +81,7 @@ The API can also represent a rule targeting the row value itself:
 let row_rule = ValidatorCollectionTargetRule::item(
     ValidatorCollectionPath::new(["lines"], ["quantity"]),
     lines_path(),
-)?;
-# Ok::<(), dioform_core::CollectionValidationTargetRuleError>(())
+).expect("the collection path must be static");
 ```
 
 `validator::ValidationErrors` places terminal errors under a named row field.
@@ -108,20 +137,12 @@ core identity model. `FieldPath::direct` is a semantic trust boundary: Dioform
 checks that its identity is structurally eligible but cannot prove that manually
 supplied accessors describe that identity truthfully.
 
-## Install
-
-```toml
-[dependencies]
-dioform-validator = "0.11"
-validator = { version = "0.20", features = ["derive"] }
-```
-
 ## License
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](../../LICENSE-APACHE) or <http://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](../../LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.
 
