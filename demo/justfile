@@ -58,23 +58,15 @@ serve *args:
         @client --platform web --no-default-features --features fullstack-web \
         @server --platform server --no-default-features --features server
 
-# Install the Cloudflare CLI and prepare for its custom build.
-prepare-cloudflare: install
-    # Wrangler checks the assets directory before invoking its custom build.
-    mkdir -p dist/public
-
-# Package the Worker and SPA in .cloudflare/output/v1.
-build: prepare-cloudflare
-    npm exec -- cf build
-
-# Wrangler calls this from cf build and cf previews deploy.
-bundle: clean css
-    dx bundle --release --platform web --fullstack false --debug-symbols false --out-dir dist
-    worker-build --release --out-dir ../dist/worker worker
-
-[private]
-clean:
-    rm -rf dist
+# Stage the Nix-built site and any Worker modules for tests and deployment.
+[working-directory("..")]
+build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=$(devenv build --no-tui outputs.demo | jq -er '."outputs.demo"')
+    rm -rf demo/dist
+    cp -R "$out" demo/dist
+    chmod -R u+w demo/dist
 
 # Run the demo's native tests (the examples' server-rendered markup).
 test: build-assets
