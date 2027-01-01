@@ -41,9 +41,18 @@ hydration. HTTP 200 alone can mean the loading page is still up. Find reports
 in `demo/build/playwright` and screenshots in `demo/build/screenshots`.
 Omit `--project desktop` to capture all viewports.
 
-CI checks both backends. Run `just demo build` then `just demo e2e-production`
-to serve the release SPA and Worker in local Wrangler. `just demo e2e-fullstack`
-starts the native server if needed and runs the same tests against it.
+CI checks both backends. To test the Nix-built SPA and Worker in local
+Wrangler, run these commands from the repository root in the devenv shell:
+
+```bash
+just demo build
+npm ci --prefix demo --ignore-scripts
+just demo e2e-production
+```
+
+Playwright uses Chromium by default. Set `E2E_BROWSER` to `firefox` or
+`webkit` to run the other Worker profiles. `just demo e2e-fullstack` starts
+the native server if needed and runs the same tests against it.
 
 ## Vendored controls
 

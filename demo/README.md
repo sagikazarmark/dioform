@@ -66,7 +66,8 @@ It supplies `worker-build`, `wasm-bindgen` and a WASM-capable Clang. From
 `demo/`, run the following and open the URL printed by the Cloudflare CLI:
 
 ```bash
-just prepare-cloudflare
+npm ci --ignore-scripts
+just build
 npm exec -- cf dev
 ```
 
