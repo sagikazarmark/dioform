@@ -73,7 +73,7 @@ jobs:
         run: just demo test
 
   build:
-    name: Build demo
+    name: Build
     runs-on: ubuntu-latest
     steps:
       - *checkout
@@ -159,6 +159,8 @@ jobs:
       id-token: write
       pull-requests: write
     uses: ./.github/workflows/demo-deploy.yaml
+    with:
+      target: preview
 
   production:
     name: Deploy production
@@ -168,3 +170,5 @@ jobs:
       contents: read
       id-token: write
     uses: ./.github/workflows/demo-deploy.yaml
+    with:
+      target: production
