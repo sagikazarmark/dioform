@@ -10,7 +10,7 @@ publish = false
 axum = { workspace = true, features = ["json"] }
 serde = { workspace = true }
 tower-service = "0.3"
-worker = { version = "0.9", features = ["http", "axum"] }
+worker = { version = "0.10", features = ["http", "axum"] }
 
 [lib]
 crate-type = ["cdylib"]
