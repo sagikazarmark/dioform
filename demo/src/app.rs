@@ -5,7 +5,6 @@ use dioxus::prelude::*;
 use crate::components::{DemoFooter, DemoHeader, Sidebar, SidebarNavLink, SidebarNavSection};
 pub use routes::Route;
 
-const TITLE: &str = "dioform demo";
 const STYLE: Asset = asset!("/assets/style.css");
 
 #[allow(
@@ -92,7 +91,6 @@ mod routes {
 #[component]
 pub fn App() -> Element {
     rsx! {
-        document::Title { "{TITLE}" }
         document::Stylesheet { href: STYLE }
         Router::<Route> {}
     }
