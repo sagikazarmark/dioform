@@ -15,6 +15,7 @@ let
         ./README.md
         ./package-lock.json
         ./package.json
+        ./index.html
         ./src
         ./style.css
         ./worker/Cargo.toml

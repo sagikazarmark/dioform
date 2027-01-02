@@ -5,7 +5,11 @@ use dioxus::prelude::*;
 use crate::components::{DemoFooter, DemoHeader, Sidebar, SidebarNavLink, SidebarNavSection};
 pub use routes::Route;
 
-const STYLE: Asset = asset!("/assets/style.css");
+#[used]
+static STYLE: Asset = asset!(
+    "/assets/style.css",
+    AssetOptions::css().with_static_head(true)
+);
 
 #[allow(
     unreachable_code,
@@ -91,7 +95,6 @@ mod routes {
 #[component]
 pub fn App() -> Element {
     rsx! {
-        document::Stylesheet { href: STYLE }
         Router::<Route> {}
     }
 }
